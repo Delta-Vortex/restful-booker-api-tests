@@ -11,9 +11,9 @@
 | BUG-007 | Checkout filter returns earlier instead of later checkouts | High | API-006 |
 | BUG-008 | Decimals of the total price are cut off | High | API-005 |
 
-**Environment:** https://restful-booker.herokuapp.com, tested on 2026-12-21 with Playwright 1.66.1 on Windows 11
+**Environment:** https://restful-booker.herokuapp.com, tested on 2026-12-21 with Playwright 1.66.1 on Windows 11 and on GitHub Actions (ubuntu-latest)
 
-**Status:** all open. **Reproducibility:** always, in both local runs against the live API (runs 1 and 2 in [TEST-RESULTS.md](TEST-RESULTS.md))
+**Status:** all open. **Reproducibility:** always, in two local runs and in [CI run #1](https://github.com/Delta-Vortex/restful-booker-api-tests/actions/runs/50894725936). See [TEST-RESULTS.md](TEST-RESULTS.md)
 
 The steps use this valid booking:
 
