@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { differences } from '../support/checks';
 import { classifyFailure, headline } from '../support/failure-class';
 import { redact } from '../support/redact';
 import { isOwnBooking, newBooking } from '../test-data/booking-factory';
@@ -18,18 +19,45 @@ test('only bookings of this run count as own', () => {
   expect(isOwnBooking(undefined)).toBe(false);
 });
 
-test('failures are classified by their cause', () => {
-  const failsWith = 'registered message';
-  const none = { resetDetected: false };
-  expect(classifyFailure([assertion(failsWith)], { ...none, failsWith })).toBe('known defect');
-  expect(classifyFailure([assertion('other message')], { ...none, failsWith })).toBe('new failure');
-  expect(classifyFailure([assertion('other message')], none)).toBe('new failure');
-  expect(classifyFailure(['EnvironmentError: ENVIRONMENT: GET /ping got no response'], { ...none, failsWith })).toBe('environment');
-  expect(classifyFailure([assertion(failsWith)], { resetDetected: true, failsWith })).toBe('environment');
-  expect(classifyFailure(['TypeError: x is undefined'], { ...none, failsWith })).toBe('automation');
-  expect(classifyFailure(['Test timeout of 60000ms exceeded.'], none)).toBe('automation');
-  expect(classifyFailure([assertion(failsWith), 'Error: cleanup failed: booking 1 still exists'], { ...none, failsWith })).toBe('new failure');
-  expect(classifyFailure([assertion(failsWith), 'TypeError: x is undefined'], { ...none, failsWith })).toBe('automation');
+const failsWith = ['must be rejected', 'must not be stored'];
+const registered = { behaviour: 'HTTP 200, 1 record stored', failsWith };
+const asRegistered = { registered, observed: registered.behaviour, resetDetected: false };
+const bothChecks = failsWith.map(assertion);
+
+test('a known defect needs the registered behaviour and exactly the registered checks', () => {
+  expect(classifyFailure(bothChecks, asRegistered)).toBe('known defect');
+});
+
+test('changed behaviour at the same check is a new failure', () => {
+  expect(classifyFailure(bothChecks, { ...asRegistered, observed: 'HTTP 500, 1 record stored' })).toBe('new failure');
+  expect(classifyFailure([bothChecks[0]], { ...asRegistered, observed: 'HTTP 500, 0 records stored' })).toBe('new failure');
+  expect(classifyFailure(bothChecks, { ...asRegistered, observed: undefined })).toBe('new failure');
+});
+
+test('an additional, missing or different failed check is a new failure', () => {
+  expect(classifyFailure([...bothChecks, assertion('unrelated check')], asRegistered)).toBe('new failure');
+  expect(classifyFailure([assertion('unrelated check'), ...bothChecks], asRegistered)).toBe('new failure');
+  expect(classifyFailure([bothChecks[0]], asRegistered)).toBe('new failure');
+  expect(classifyFailure([bothChecks[0], assertion('unrelated check')], asRegistered)).toBe('new failure');
+  expect(classifyFailure([...bothChecks, 'Error: cleanup failed: booking 1'], asRegistered)).toBe('new failure');
+});
+
+test('failures outside the known defects are classified by their cause', () => {
+  const unregistered = { resetDetected: false };
+  expect(classifyFailure([assertion('some check')], unregistered)).toBe('new failure');
+  expect(classifyFailure(['EnvironmentError: ENVIRONMENT: GET /ping got no response'], asRegistered)).toBe('environment');
+  expect(classifyFailure(bothChecks, { ...asRegistered, resetDetected: true })).toBe('environment');
+  expect(classifyFailure(['TypeError: x is undefined'], asRegistered)).toBe('automation');
+  expect(classifyFailure([...bothChecks, 'TypeError: x is undefined'], asRegistered)).toBe('automation');
+  expect(classifyFailure(['Test timeout of 60000ms exceeded.'], unregistered)).toBe('automation');
+});
+
+test('differences lists every wrong field with its actual value', () => {
+  const expected = newBooking({ totalprice: 99.95 });
+  expect(differences(structuredClone(expected), expected)).toEqual([]);
+  const actual = { ...expected, totalprice: 99, bookingdates: { checkin: expected.bookingdates.checkin }, extra: true };
+  expect(differences(actual, expected)).toEqual(['totalprice = 99', 'bookingdates.checkout = missing', 'extra = true']);
+  expect(differences({ ...expected, totalprice: '99.95' }, expected)).toEqual(['totalprice = "99.95"']);
 });
 
 test('headline returns the first line without prefix', () => {

@@ -57,8 +57,9 @@ test('API-008 a partial update of the names keeps the other fields', async ({ ap
   await expectStored(api, id, { ...data, firstname, lastname });
 });
 
-for (const field of ['checkin', 'checkout'] as const) {
-  test(`API-008 a partial update of only ${field} keeps the other date`, knownDefect('BUG-005', messages.persisted), async ({ api, bookings, token }) => {
+for (const [field, other] of [['checkin', 'checkout'], ['checkout', 'checkin']] as const) {
+  const defect = knownDefect('BUG-005', { behaviour: `stored bookingdates.${other} = "0NaN-aN-aN"`, failsWith: [messages.persisted] });
+  test(`API-008 a partial update of only ${field} keeps the other date`, defect, async ({ api, bookings, token }) => {
     const { id, data } = await bookings.create();
     const change = { [field]: '2031-03-12' };
     expect((await api.updateBooking(id, { bookingdates: change }, { type: 'token', token })).status).toBe(200);

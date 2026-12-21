@@ -1,9 +1,12 @@
+import { REGISTERED_ANNOTATION, type RegisteredFailure } from '../support/failure-class';
+
 /**
  * Confirmed application defects (docs/BUG-REPORTS.md). Their tests keep the normal assertions and
  * FAIL while the defect exists. The tag lets CI run them in a job of their own.
  *
- * `failsWith` is the message of the assertion that is expected to fail first. Any other failure of
- * the same test is reported as new instead of being counted as the known defect.
+ * Each test registers the wrong behaviour of the API and every check that fails because of it. If the
+ * behaviour changes (e.g. HTTP 500 instead of 200) or another check fails too, the failure is
+ * reported as new instead of being counted as the known defect.
  * When a defect is fixed its tests pass: re-test it, then remove knownDefect() from those tests.
  */
 export const bugs = {
@@ -21,12 +24,12 @@ export type BugId = keyof typeof bugs;
 export const KNOWN_DEFECT_TAG = '@known-defect';
 
 /** Test details for a test that fails because of a known defect. */
-export function knownDefect(bugId: BugId, failsWith: string) {
+export function knownDefect(bugId: BugId, registered: RegisteredFailure) {
   return {
     tag: KNOWN_DEFECT_TAG,
     annotation: [
       { type: 'issue', description: `${bugId}: ${bugs[bugId]}` },
-      { type: 'fails-with', description: failsWith },
+      { type: REGISTERED_ANNOTATION, description: JSON.stringify(registered) },
     ],
   };
 }

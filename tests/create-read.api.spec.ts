@@ -46,7 +46,7 @@ for (const [name, build] of readCases) {
   });
 }
 
-test('API-005 a decimal price is retrieved unchanged', knownDefect('BUG-008', messages.persisted), async ({ api, bookings }) => {
+test('API-005 a decimal price is retrieved unchanged', knownDefect('BUG-008', { behaviour: 'stored totalprice = 99', failsWith: [messages.persisted] }), async ({ api, bookings }) => {
   const { id, data } = await bookings.create({ totalprice: 99.95 });
   await expectStored(api, id, data);
 });

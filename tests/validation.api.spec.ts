@@ -1,5 +1,5 @@
 import type { Booking } from '../api/types';
-import { expectStored, findIds, messages } from '../support/checks';
+import { expectStored, findIds, messages, observe } from '../support/checks';
 import { expect, test } from '../support/fixtures';
 import { newBooking } from '../test-data/booking-factory';
 import { knownDefect, type BugId } from '../test-data/known-defects';
@@ -15,6 +15,9 @@ function without(booking: Booking, field: string): unknown {
   return copy;
 }
 
+const accepted = { behaviour: 'HTTP 200, 1 record stored', failsWith: [messages.rejected, messages.notStored] };
+const serverError = { behaviour: 'HTTP 500, 0 records stored', failsWith: [messages.rejected] };
+
 const requiredFields = ['firstname', 'lastname', 'totalprice', 'depositpaid', 'bookingdates', 'bookingdates.checkin', 'bookingdates.checkout'];
 
 const invalidBookings: [string, BugId, (valid: Booking) => unknown][] = [
@@ -27,7 +30,7 @@ const invalidBookings: [string, BugId, (valid: Booking) => unknown][] = [
 ];
 
 for (const [name, bug, invalidate] of invalidBookings) {
-  test(`API-012 a booking with ${name} is rejected and not stored`, knownDefect(bug, messages.rejected), async ({ api, bookings }) => {
+  test(`API-012 a booking with ${name} is rejected and not stored`, knownDefect(bug, bug === 'BUG-002' ? serverError : accepted), async ({ api, bookings }) => {
     const valid = newBooking();
     const result = await bookings.submit(invalidate(valid));
     // Soft, so that a wrong status does not hide whether a record was created.
@@ -37,7 +40,8 @@ for (const [name, bug, invalidate] of invalidBookings) {
     const filter = name.includes('last name') || name.includes('lastname') ? { firstname: valid.firstname } : { lastname: valid.lastname };
     const stored = await findIds(api, filter);
     bookings.track(stored);
-    expect(stored, 'no record may be created').toEqual([]);
+    observe(`HTTP ${result.status}, ${stored.length} ${stored.length === 1 ? 'record' : 'records'} stored`);
+    expect(stored, messages.notStored).toEqual([]);
   });
 }
 

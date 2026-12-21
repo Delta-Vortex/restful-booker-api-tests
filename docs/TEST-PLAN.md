@@ -22,7 +22,7 @@ All eight endpoints of the [Restful Booker API](https://restful-booker.herokuapp
 | API-012 | Empty names (3), missing required fields (7), negative price, checkout before checkin; no record created | 12 |
 | Observations | Invalid updates: the stored data must match what the response claims | 5 |
 
-58 API tests, 1 preflight check and 4 unit tests of the support code: 63 in total.
+58 API tests, 1 preflight check and 14 unit tests of the support code: 73 in total.
 
 ## Approach
 
@@ -30,7 +30,7 @@ All eight endpoints of the [Restful Booker API](https://restful-booker.herokuapp
 - **Expected results** come from the ticket and the API documentation, not from observed behaviour.
 - **Independence:** every test creates its own bookings with unique names. Tests can run alone and in any order.
 - **Shared data:** no predefined IDs or record counts are used. Date filters are combined with a unique name so bookings of other users cannot interfere.
-- **Cleanup:** runs after every test, also after a failure. A booking is deleted only if its name shows that this run created it, because the API may reuse IDs after a reset.
+- **Cleanup:** runs after every test, also after a failure. A booking is deleted only if its name shows that this run created it, because the API may reuse IDs after a reset. If the ownership cannot be verified, for example because the request returns HTTP 500, the booking is not deleted and the test fails with a cleanup error.
 - **Load:** one worker, no retries.
 
 ## Interpretations
@@ -47,12 +47,12 @@ All eight endpoints of the [Restful Booker API](https://restful-booker.herokuapp
 
 | Class | Meaning | Action |
 |---|---|---|
-| known defect | The registered assertion of a documented defect failed | None, see `BUG-REPORTS.md` |
-| new failure | Another check on the API failed | Investigate as a possible defect |
+| known defect | The API showed exactly the registered behaviour of a documented defect, and exactly the registered checks failed | None, see `BUG-REPORTS.md` |
+| new failure | Any other failed check: no registered defect, a defect that behaves differently (e.g. HTTP 500 instead of 200), an additional failed check, or a failed cleanup | Investigate as a possible defect |
 | environment | API unreachable, platform error (429, 502, 503, 504), or data reset during the test | Run again |
 | automation | The test code broke or the test ran out of time | Fix the test |
 
-A data reset is detected with a separate booking that no test touches. If a test fails and that booking is gone too, the server was reset. The class is a first diagnosis and never changes a test result.
+A data reset is detected with a separate booking that no test touches. If a test fails and that booking is proven to be gone too, the server was reset. A failed request does not count as a reset. The class is a first diagnosis and never changes a test result.
 
 ## Risks
 

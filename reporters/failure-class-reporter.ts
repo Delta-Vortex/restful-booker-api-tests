@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { FullConfig, FullResult, Reporter, Suite, TestCase, TestError } from '@playwright/test/reporter';
-import { classifyFailure, headline, RESET_ANNOTATION } from '../support/failure-class';
+import { classifyFailure, headline, OBSERVED_ANNOTATION, REGISTERED_ANNOTATION, RESET_ANNOTATION } from '../support/failure-class';
 import { KNOWN_DEFECT_TAG } from '../test-data/known-defects';
 
 /** Lists every failure with its class (support/failure-class.ts). It never changes the run's result. */
@@ -40,7 +40,7 @@ export default class FailureClassReporter implements Reporter {
       '',
     ];
     if (rows.length > 0) {
-      lines.push('| Class | Defect | Test | First error |', '|---|---|---|---|');
+      lines.push('| Class | Defect | Test | Observed behaviour | Failed checks |', '|---|---|---|---|---|');
       lines.push(...rows.map((r) => `| ${r.map(escape).join(' | ')} |`), '');
     }
     for (const t of fixed) lines.push(`- Known defect passed, re-test it: ${escape(t.title)}`);
@@ -60,11 +60,15 @@ function describe(test: TestCase): string[] {
   const annotations = [...test.annotations, ...result.annotations];
   const find = (type: string) => annotations.find((a) => a.type === type)?.description;
   const errors = result.errors.map((e) => e.message ?? String(e.value ?? ''));
+  const registered = find(REGISTERED_ANNOTATION);
+  // Result annotations repeat the test's own; the behaviour is only recorded while the test runs.
+  const observed = result.annotations.filter((a) => a.type === OBSERVED_ANNOTATION).map((a) => a.description).join('; ');
   const cls = classifyFailure(errors, {
-    failsWith: find('fails-with'),
+    registered: registered === undefined ? undefined : JSON.parse(registered),
+    observed,
     resetDetected: annotations.some((a) => a.type === RESET_ANNOTATION),
   });
-  return [cls, find('issue')?.split(':')[0] ?? '-', test.title, headline(errors[0] ?? result.status)];
+  return [cls, find('issue')?.split(':')[0] ?? '-', test.title, observed || '-', errors.map(headline).join('; ') || result.status];
 }
 
 const escape = (text: string) => text.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');

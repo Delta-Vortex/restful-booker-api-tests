@@ -1,4 +1,4 @@
-import { findIds, messages } from '../support/checks';
+import { findIds, messages, observe } from '../support/checks';
 import { expect, test } from '../support/fixtures';
 import { uniqueName } from '../test-data/booking-factory';
 import { knownDefect } from '../test-data/known-defects';
@@ -35,6 +35,11 @@ test('API-006 a name that does not exist returns an empty list', async ({ api, b
 const early = { checkin: '2031-03-10', checkout: '2031-03-15' };
 const late = { checkin: '2031-03-20', checkout: '2031-03-25' };
 
+function observeFound(found: number[], names: Record<string, number>): void {
+  const nameOf = (id: number) => Object.keys(names).find((name) => names[name] === id) ?? 'an unknown booking';
+  observe(`returned ${found.map(nameOf).join(' and ') || 'no booking'}`);
+}
+
 test('API-006 checkin filter returns later checkins and excludes earlier ones', async ({ api, bookings }) => {
   const lastname = uniqueName();
   await bookings.create({ lastname, bookingdates: early });
@@ -42,16 +47,20 @@ test('API-006 checkin filter returns later checkins and excludes earlier ones', 
   expect(await findIds(api, { lastname, checkin: '2031-03-15' }), messages.filter).toEqual([match.id]);
 });
 
-test('API-006 checkin filter includes the exact date', knownDefect('BUG-006', messages.filter), async ({ api, bookings }) => {
+test('API-006 checkin filter includes the exact date', knownDefect('BUG-006', { behaviour: 'returned no booking', failsWith: [messages.filter] }), async ({ api, bookings }) => {
   const lastname = uniqueName();
-  await bookings.create({ lastname, bookingdates: early });
+  const excluded = await bookings.create({ lastname, bookingdates: early });
   const match = await bookings.create({ lastname, bookingdates: late });
-  expect(await findIds(api, { lastname, checkin: late.checkin }), messages.filter).toEqual([match.id]);
+  const found = await findIds(api, { lastname, checkin: late.checkin });
+  observeFound(found, { 'the earlier booking': excluded.id, 'the later booking': match.id });
+  expect(found, messages.filter).toEqual([match.id]);
 });
 
-test('API-006 checkout filter returns later checkouts and excludes earlier ones', knownDefect('BUG-007', messages.filter), async ({ api, bookings }) => {
+test('API-006 checkout filter returns later checkouts and excludes earlier ones', knownDefect('BUG-007', { behaviour: 'returned the earlier booking', failsWith: [messages.filter] }), async ({ api, bookings }) => {
   const lastname = uniqueName();
-  await bookings.create({ lastname, bookingdates: early });
+  const excluded = await bookings.create({ lastname, bookingdates: early });
   const match = await bookings.create({ lastname, bookingdates: late });
-  expect(await findIds(api, { lastname, checkout: '2031-03-20' }), messages.filter).toEqual([match.id]);
+  const found = await findIds(api, { lastname, checkout: '2031-03-20' });
+  observeFound(found, { 'the earlier booking': excluded.id, 'the later booking': match.id });
+  expect(found, messages.filter).toEqual([match.id]);
 });

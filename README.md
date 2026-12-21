@@ -44,7 +44,7 @@ PowerShell example: `$env:API_BASE_URL = "http://localhost:3001"; npm.cmd test`
 
 ```
 api/          Request helper, one method per endpoint
-support/      Fixtures (cleanup, token, reset detection), shared checks, redaction, failure classes
+support/      Fixtures (token, reset detection), booking cleanup, shared checks, redaction, failure classes
 test-data/    Unique bookings, register of known defects
 tests/        API tests by area, preflight check, unit tests
 reporters/    Lists every failure with its class
@@ -54,14 +54,14 @@ docs/         Test plan, results, bug reports
 ## Results and evidence
 
 - `playwright-report/`: HTML report. Every failed test has a log of its requests and responses.
-- `test-results/summary.md`: every failure with its class (known defect, new failure, environment, automation).
+- `test-results/summary.md`: every failure with its class (known defect, new failure, environment, automation) and the observed behaviour of the API.
 - `test-results/junit.xml`: JUnit results.
 
 Tokens, passwords and authorization headers are replaced by `***` in the log. Playwright traces are off because they would store them.
 
 ## Known defects
 
-Tests of confirmed defects keep their normal assertions and fail until the defect is fixed. They are marked with `knownDefect()` from `test-data/known-defects.ts`. When such a test passes, the summary asks for a re-test: confirm the fix, then remove the mark.
+Tests of confirmed defects keep their normal assertions and fail until the defect is fixed. They are marked with `knownDefect()` from `test-data/known-defects.ts`, which registers the wrong behaviour (e.g. `HTTP 200, 1 record stored`) and the checks that fail because of it. If either changes, the failure is reported as new. When such a test passes, the summary asks for a re-test: confirm the fix, then remove the mark.
 
 ## Continuous integration
 
