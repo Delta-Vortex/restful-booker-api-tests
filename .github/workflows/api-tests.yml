@@ -1,0 +1,82 @@
+name: API Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# The API is shared and public: never run two workflows against it at the same time.
+concurrency:
+  group: restful-booker-api
+  cancel-in-progress: false
+
+env:
+  # Optional repository variable (Settings > Secrets and variables > Actions > Variables).
+  API_BASE_URL: ${{ vars.API_BASE_URL }}
+
+jobs:
+  # Must be green: a failure here is a new problem.
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      # No browser is installed: the tests use Playwright's API requests only.
+      - name: Run regression tests
+        id: tests
+        run: npm run test:regression
+      - name: Summary
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        run: cat test-results/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        with:
+          name: report-regression
+          path: |
+            playwright-report/
+            test-results/junit.xml
+            test-results/summary.md
+          overwrite: true
+          retention-days: 14
+
+  # Red while confirmed application defects are open (docs/BUG-REPORTS.md). Starts after the
+  # regression job, also when that failed, so only one job uses the shared API at a time.
+  known-defects:
+    needs: regression
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run known-defect tests
+        id: tests
+        run: npm run test:known-defects
+      - name: Summary
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        run: cat test-results/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        with:
+          name: report-known-defects
+          path: |
+            playwright-report/
+            test-results/junit.xml
+            test-results/summary.md
+          overwrite: true
+          retention-days: 14

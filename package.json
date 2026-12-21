@@ -1,0 +1,23 @@
+{
+  "name": "restful-booker-api-tests",
+  "version": "1.0.0",
+  "description": "Playwright API test suite for Restful Booker (hotel booking API)",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "playwright test",
+    "test:regression": "playwright test --grep-invert @known-defect",
+    "test:known-defects": "playwright test --project=api --grep @known-defect",
+    "test:unit": "playwright test --project=unit",
+    "report": "playwright show-report",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}

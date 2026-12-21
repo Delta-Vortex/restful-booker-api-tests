@@ -1,0 +1,67 @@
+# Test Results - Restful Booker API (QA-006)
+
+## Release recommendation
+
+**Do not release.** Eight defects are open. One is critical: a normal partial update destroys stored data while reporting success (BUG-005). Five are high: invalid bookings are stored (BUG-001, BUG-003, BUG-004), a filter returns the wrong bookings (BUG-007) and prices change without an error (BUG-008).
+
+Before a release, fix at least BUG-001, BUG-003, BUG-004, BUG-005, BUG-007 and BUG-008, and run the full suite again. Details: [BUG-REPORTS.md](BUG-REPORTS.md).
+
+## Runs
+
+| Run | Where | Tests | Passed | Failed | New failures | Environment problems | Duration |
+|---|---|---|---|---|---|---|---|
+| 1 | Local, live API | 63 | 46 | 17 | 0 | 0 | 1 min 42 s |
+| 2 | Local, live API | 63 | 46 | 17 | 0 | 0 | 1 min 40 s |
+| 3 | GitHub Actions, live API, job `regression` | 46 | 46 | 0 | 0 | 0 | 46 s (job) |
+| 3 | GitHub Actions, live API, job `known-defects` | 18 | 1 | 17 | 0 | 0 | 44 s (job) |
+| 4 | Local, live API, after the review changes | 73 | 56 | 17 | 0 | 0 | 1 min 42 s |
+
+Runs 1, 2 and 4: 2026-12-21, Windows 11, Playwright 1.66.1, one worker, no retries, command `npm test`, branch `test/api-automation`.
+
+Run 3: [API Tests #1](https://github.com/Delta-Vortex/restful-booker-api-tests/actions/runs/50894725936) on pull request #1, commit `7b1f6e4`, 2026-12-21, ubuntu-latest, Node.js 22. The `known-defects` job is red as planned. The preflight check runs in both jobs, so the two jobs together count 64 instead of 63.
+
+Run 4 has 10 more unit tests. The API tests are the same. From this run on, a failure counts as a known defect only if the API shows the registered behaviour and exactly the registered checks fail.
+
+The same 17 tests failed in all four runs, each because of its registered defect.
+
+## Requirements
+
+| Requirement | Result | Failed / total | Defects |
+|---|---|---|---|
+| API-001 Health check | Passed | 0 / 1 | |
+| API-002 Valid login | Passed | 0 / 1 | |
+| API-003 Invalid login | Passed | 0 / 4 | |
+| API-004 Create booking | Passed | 0 / 2 | |
+| API-005 Correct data and types | **Failed** | 1 / 8 | BUG-008 |
+| API-006 Filters | **Failed** | 2 / 7 | BUG-006, BUG-007 |
+| API-007 Full update | Passed | 0 / 3 | |
+| API-008 Partial update | **Failed** | 2 / 7 | BUG-005 |
+| API-009 Delete booking | Passed | 0 / 1 | |
+| API-010 Unauthorized requests | Passed | 0 / 6 | |
+| API-011 Nonexistent booking | Passed | 0 / 1 | |
+| API-012 Invalid data | **Failed** | 12 / 12 | BUG-001, BUG-002, BUG-003, BUG-004 |
+
+The other 20 tests of run 4 passed: 5 observations, 1 preflight check and 14 unit tests.
+
+## Checks of the test suite itself
+
+Done with local copies of the [open source application](https://github.com/mwinteringham/restful-booker), not with the public server.
+
+| Situation | Result |
+|---|---|
+| All eight defects repaired | All 73 tests passed |
+| Empty names answered with HTTP 500 instead of 200, with and without a stored record | The 3 BUG-001 tests reported as new failures |
+| Partial date update also changes the price | The 2 BUG-005 tests reported as new failures |
+| Some GET requests answered with HTTP 500 | Reported as new failures. Bookings with unverified ownership were not deleted |
+| Server answers 403 but makes the change anyway | All 6 API-010 tests failed as new failures |
+| Server reports success but saves no update or deletion (checked before the review changes) | Failed as new failures |
+| Data reset during the run | Affected tests classified as environment |
+| Server not reachable | Preflight failed as environment, API tests not run |
+| Tokens issued by the server searched in the HTML report | None found |
+
+## Limitations
+
+- The API is public and shared, and its data is reset every ten minutes. Results describe the state on the test date.
+- Only JSON was tested. XML, form data, load and security were out of scope.
+- API-012 was tested for creation only. Invalid updates are recorded as observations.
+- The failure class is a first diagnosis. A new failure needs a manual review.

@@ -1,0 +1,60 @@
+# Test Plan - Restful Booker API (QA-006)
+
+## Scope
+
+All eight endpoints of the [Restful Booker API](https://restful-booker.herokuapp.com/apidoc/index.html), tested with HTTP requests only. JSON is the only format tested. XML, form data, load and security testing are out of scope.
+
+## Coverage
+
+| Requirement | What is checked | Tests |
+|---|---|---|
+| API-001 | `GET /ping` returns the documented 201, content type and body | 1 |
+| API-002 | Valid credentials return a token, and the token authorizes a real update | 1 |
+| API-003 | Wrong password, unknown user, empty and missing credentials return no token | 4 |
+| API-004 | A created booking has a positive ID and is stored; identical bookings get different IDs | 2 |
+| API-005 | Values and data types: deposit true / false, price zero, decimal price, same-day stay, leap day, special characters, no additional needs | 8 |
+| API-006 | Filters by first name, last name, both, checkin, checkout, exact date, no match | 7 |
+| API-007 | Full update with a token and with basic authentication; other bookings unchanged | 3 |
+| API-008 | Partial update of price, deposit, needs, both dates, names, and one date only | 7 |
+| API-009 | Deleted booking returns 404 and is no longer listed; other bookings unchanged | 1 |
+| API-010 | PUT, PATCH and DELETE without credentials and with an invalid token; data unchanged | 6 |
+| API-011 | A nonexistent booking returns 404 | 1 |
+| API-012 | Empty names (3), missing required fields (7), negative price, checkout before checkin; no record created | 12 |
+| Observations | Invalid updates: the stored data must match what the response claims | 5 |
+
+58 API tests, 1 preflight check and 14 unit tests of the support code: 73 in total.
+
+## Approach
+
+- **Independent verification:** every create, update, delete and refused request is checked with a separate GET. A success status alone never passes a test.
+- **Expected results** come from the ticket and the API documentation, not from observed behaviour.
+- **Independence:** every test creates its own bookings with unique names. Tests can run alone and in any order.
+- **Shared data:** no predefined IDs or record counts are used. Date filters are combined with a unique name so bookings of other users cannot interfere.
+- **Cleanup:** runs after every test, also after a failure. A booking is deleted only if its name shows that this run created it, because the API may reuse IDs after a reset. If the ownership cannot be verified, for example because the request returns HTTP 500, the booking is not deleted and the test fails with a cleanup error.
+- **Load:** one worker, no retries.
+
+## Interpretations
+
+| Topic | Decision |
+|---|---|
+| API-003 | The API answers a rejected login with HTTP 200 and a reason. The requirement only forbids granting access, so this is recorded as an observation |
+| API-006 | The documentation defines both date filters as "greater than or equal to" |
+| API-010 | The status is not documented. 401 and 403 are both accepted |
+| API-012 | Covers creation. Invalid updates are recorded as observations |
+| Required fields | All fields except `additionalneeds`. A name of only spaces counts as empty |
+
+## Failure classes (AUT-010)
+
+| Class | Meaning | Action |
+|---|---|---|
+| known defect | The API showed exactly the registered behaviour of a documented defect, and exactly the registered checks failed | None, see `BUG-REPORTS.md` |
+| new failure | Any other failed check: no registered defect, a defect that behaves differently (e.g. HTTP 500 instead of 200), an additional failed check, or a failed cleanup | Investigate as a possible defect |
+| environment | API unreachable, platform error (429, 502, 503, 504), or data reset during the test | Run again |
+| automation | The test code broke or the test ran out of time | Fix the test |
+
+A data reset is detected with a separate booking that no test touches. If a test fails and that booking is proven to be gone too, the server was reset. A failed request does not count as a reset. The class is a first diagnosis and never changes a test result.
+
+## Risks
+
+- The public API can be slow, asleep or changed without notice.
+- A reset can make a test fail (reported as environment). It cannot make a failing test pass.
