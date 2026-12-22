@@ -22,6 +22,8 @@ interface RequestOptions {
   auth?: Auth;
   data?: unknown;
   params?: Record<string, string>;
+  /** Added to the standard headers, or replaces them. */
+  headers?: Record<string, string>;
 }
 
 /**
@@ -38,12 +40,12 @@ export class BookerClient {
   createToken = (data: unknown) => this.send('POST', '/auth', { data });
   listBookings = (filter: BookingFilter = {}) => this.send('GET', '/booking', { params: { ...filter } });
   getBooking = (id: number) => this.send('GET', `/booking/${id}`);
-  createBooking = (data: unknown) => this.send('POST', '/booking', { data });
-  replaceBooking = (id: number, data: unknown, auth: Auth) => this.send('PUT', `/booking/${id}`, { data, auth });
-  updateBooking = (id: number, data: unknown, auth: Auth) => this.send('PATCH', `/booking/${id}`, { data, auth });
-  deleteBooking = (id: number, auth: Auth) => this.send('DELETE', `/booking/${id}`, { auth });
+  createBooking = (data: unknown, headers?: Record<string, string>) => this.send('POST', '/booking', { data, headers });
+  replaceBooking = (id: number, data: unknown, auth: Auth, headers?: Record<string, string>) => this.send('PUT', `/booking/${id}`, { data, auth, headers });
+  updateBooking = (id: number, data: unknown, auth: Auth, headers?: Record<string, string>) => this.send('PATCH', `/booking/${id}`, { data, auth, headers });
+  deleteBooking = (id: number, auth: Auth, headers?: Record<string, string>) => this.send('DELETE', `/booking/${id}`, { auth, headers });
 
-  private async send(method: string, path: string, { auth = { type: 'none' }, data, params }: RequestOptions = {}): Promise<ApiResult> {
+  private async send(method: string, path: string, { auth = { type: 'none' }, data, params, headers: extra }: RequestOptions = {}): Promise<ApiResult> {
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (data !== undefined) headers['Content-Type'] = 'application/json';
     if (auth.type === 'token') headers.Cookie = `token=${auth.token}`;
@@ -51,7 +53,7 @@ export class BookerClient {
       const { username, password } = credentials;
       headers.Authorization = `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}`;
     }
-
+    Object.assign(headers, extra);
     const sent = { time: new Date().toISOString(), method, path, params, headers: redact(headers), body: redact(data) };
     let result: ApiResult;
     try {

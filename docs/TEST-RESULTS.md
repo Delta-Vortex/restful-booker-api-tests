@@ -1,5 +1,55 @@
 # Test Results - Restful Booker API
 
+## QA-010: interrupted requests and retries
+
+Findings and release recommendation: [RETRY-SAFETY.md](RETRY-SAFETY.md). Tests: 138 with 4 workers, no retries.
+
+### After the review changes
+
+The review added BUG-014 and BUG-015 and stricter checks for BUG-011 and BUG-012.
+
+| Check | Where | Result |
+|---|---|---|
+| Regression | CI | 81 of 81 passed |
+| Regression, ten consecutive runs | CI | 10 of 10 passed, median 6.5 s |
+| Regression, three pairs of simultaneous runs | CI | 6 of 6 passed |
+| Regression, five sequential runs with one worker | CI | 5 of 5 passed, median 6.1 s |
+| Resilience and browser tests | CI | 19 of 19 passed |
+| Known defects | CI | 38 of 38 detected, 0 new failures |
+| Regression | Windows 11, Node.js process | 81 of 81 passed |
+| Resilience and browser tests | Windows 11, Node.js process, installed Chrome | 19 of 19 passed |
+| Regression | Linux, Node.js process | 81 of 81 passed |
+| Known defects | Linux, Node.js process | 38 of 38 detected, 0 new failures |
+| Resilience and browser tests | Linux, Node.js process, Chromium 159 | 19 of 19 passed |
+| Green integrity tests, each repeated 10 times | Linux, Node.js process | All passed |
+| Known-defect integrity tests, each repeated 8 times | Linux, Node.js process | The same 21 failures every time |
+
+CI: [API Tests #10](https://github.com/Delta-Vortex/restful-booker-api-tests/actions/runs/51076949584) on pull request #3, commit `b4beb4e`, 2026-12-22. `known-defects` is red as planned, the other jobs are green.
+
+### First version
+
+124 tests, commit `bdce90c`.
+
+| Check | Where | Result |
+|---|---|---|
+| Regression | CI | 79 of 79 passed |
+| Regression, ten consecutive runs | CI | 10 of 10 passed, median 5.2 s |
+| Regression, three pairs of simultaneous runs | CI | 6 of 6 passed |
+| Regression, five sequential runs with one worker | CI | 5 of 5 passed, median 4.5 s |
+| Resilience and browser tests | CI | 19 of 19 passed |
+| Known defects | CI | 26 of 26 detected, 0 new failures |
+| Regression | Windows 11, Node.js process | 79 of 79 passed |
+| Resilience and browser tests | Windows 11, Node.js process, installed Chrome | 19 of 19 passed |
+| Regression | Linux, Node.js process | 79 of 79 passed (before QA-010: 60 of 60) |
+| Known defects | Linux, Node.js process | 26 of 26 detected, 0 new failures (before QA-010: 17 of 17) |
+| Resilience and browser tests | Linux, Node.js process, Chromium 159 | 19 of 19 passed |
+| Regression, ten consecutive runs | Linux, Node.js process | 10 of 10 passed, median 7.4 s |
+| Regression, three pairs of simultaneous runs | Linux, Node.js process | 6 of 6 passed |
+
+CI: [API Tests #8](https://github.com/Delta-Vortex/restful-booker-api-tests/actions/runs/51071178945) on pull request #3, commit `bdce90c`, 2026-12-22, ubuntu-latest, Node.js 22, API in Docker. The jobs `regression`, `resilience` and `stability` are green. `known-defects` is red as planned.
+
+Linux: 2026-12-22, 2 CPU cores, Node.js 22, Playwright 1.66.1, without Docker.
+
 ## QA-009: parallel execution
 
 Findings and execution times: [INVESTIGATION.md](INVESTIGATION.md). Tests: 91 with 4 workers, no retries.

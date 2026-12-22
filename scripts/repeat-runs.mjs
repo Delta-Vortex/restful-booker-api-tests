@@ -55,7 +55,7 @@ async function runRegression(run) {
   const started = performance.now();
   const child = spawn(
     process.execPath,
-    [path.join(root, 'node_modules/@playwright/test/cli.js'), 'test', '--project=unit', '--project=api', '--grep-invert', '@known-defect', ...positionals],
+    [path.join(root, 'node_modules/@playwright/test/cli.js'), 'test', '--project=unit', '--project=api', '--project=integrity', '--grep-invert', '@known-defect', ...positionals],
     { cwd: root, env: { ...process.env, RUN_ID: runId }, stdio: ['ignore', 'pipe', 'pipe'] },
   );
   let output = '';

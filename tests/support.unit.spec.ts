@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { isLocal } from '../environment/target';
 import { differences } from '../support/checks';
+import { startFaultProxy } from '../support/fault-proxy';
 import { classifyFailure, headline } from '../support/failure-class';
 import { redact } from '../support/redact';
 import { isOwnBooking, newBooking } from '../test-data/booking-factory';
@@ -68,4 +69,8 @@ test('headline returns the first line without prefix', () => {
 test('only this machine counts as a local server', () => {
   for (const url of ['http://localhost:3001', 'http://127.0.0.1:3001', 'http://[::1]:3001']) expect(isLocal(url), url).toBe(true);
   for (const url of ['https://restful-booker.herokuapp.com', 'http://localhost.example.com', 'http://192.168.1.20:3001']) expect(isLocal(url), url).toBe(false);
+});
+
+test('failures cannot be caused on a server that is not local', async () => {
+  await expect(startFaultProxy('https://restful-booker.herokuapp.com', async (_request, forward) => forward())).rejects.toThrow('not a local server');
 });

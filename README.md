@@ -1,11 +1,12 @@
 # Restful Booker API Tests
 
-Automated API tests for the [Restful Booker](https://restful-booker.herokuapp.com/) hotel booking API, built with [Playwright](https://playwright.dev/docs/api-testing) and TypeScript. The tests send HTTP requests directly. No browser is used or needed.
+Automated API tests for the [Restful Booker](https://restful-booker.herokuapp.com/) hotel booking API, built with [Playwright](https://playwright.dev/docs/api-testing) and TypeScript. The tests send HTTP requests directly. Only the three browser tests need an installed Google Chrome.
 
 - [Test plan and coverage](docs/TEST-PLAN.md)
 - [Test results](docs/TEST-RESULTS.md)
 - [Bug reports](docs/BUG-REPORTS.md)
 - [Investigation of parallel execution](docs/INVESTIGATION.md)
+- [Booking integrity when the network fails](docs/RETRY-SAFETY.md)
 
 ## Setup
 
@@ -28,7 +29,8 @@ Every run starts its own Restful Booker in Docker and removes it at the end. The
 | `npm test` | Run everything. Fails while known defects are open |
 | `npm run test:regression` | Everything except known defects. Must pass |
 | `npm run test:known-defects` | Only the tests that fail because of a documented defect |
-| `npm run test:resilience` | Outages, restarts, simultaneous runs and controlled failures. Must pass |
+| `npm run test:integrity` | Interrupted requests, retries and recovery, with the browser tests. Fails while known defects are open |
+| `npm run test:resilience` | Outages, restarts, simultaneous runs, controlled failures and the browser tests. Must pass |
 | `npm run test:stability` | The regression ten times in a row. Must pass |
 | `npm run test:simultaneous` | Three pairs of independent regression runs. Must pass |
 | `npm run test:unit` | Unit tests of the support code |
@@ -57,9 +59,9 @@ The version of the API is the commit in `package.json` (`restful-booker`). To up
 ```
 api/          Request helper, one method per endpoint
 environment/  Starts and stops the private API
-support/      Fixtures, reset detection, booking cleanup, checks, failure classes, fault proxy
+support/      Fixtures, reset detection, booking cleanup, checks, failure classes, fault proxy, unreliable connection
 test-data/    Unique bookings, register of known defects
-tests/        API tests by area, resilience tests, preflight check, unit tests
+tests/        API tests by area, integrity, browser and resilience tests, preflight check, unit tests
 scripts/      Repeated runs, opening the latest report
 reporters/    Lists every failure with its class
 docs/         Test plan, results, bug reports
@@ -87,7 +89,7 @@ Tests of confirmed defects keep their normal assertions and fail until the defec
 | Job | Expected result |
 |---|---|
 | `regression` | Green. A failure is a new problem |
-| `resilience` | Green. A failure means that outages or restarts are not handled correctly |
+| `resilience` | Green. A failure means that outages or restarts are not handled correctly, or that the browser behaves differently |
 | `stability` | Green. Ten consecutive runs, three pairs of simultaneous runs, and sequential runs to compare the time |
 | `known-defects` | Red while documented defects are open |
 

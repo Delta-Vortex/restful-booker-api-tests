@@ -9,9 +9,10 @@
   },
   "scripts": {
     "test": "playwright test",
-    "test:regression": "playwright test --project=unit --project=api --grep-invert @known-defect",
-    "test:known-defects": "playwright test --project=api --grep @known-defect",
-    "test:resilience": "playwright test --project=resilience",
+    "test:regression": "playwright test --project=unit --project=api --project=integrity --grep-invert @known-defect",
+    "test:known-defects": "playwright test --project=api --project=integrity --grep @known-defect",
+    "test:integrity": "playwright test --project=integrity --project=browser",
+    "test:resilience": "playwright test --project=resilience --project=browser",
     "test:unit": "playwright test --project=unit",
     "test:stability": "node scripts/repeat-runs.mjs --runs 10 --name stability",
     "test:simultaneous": "node scripts/repeat-runs.mjs --runs 6 --simultaneous 2 --name simultaneous",
