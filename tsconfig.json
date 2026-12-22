@@ -9,5 +9,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["api", "support", "reporters", "test-data", "tests", "playwright.config.ts"]
+  "include": ["api", "environment", "support", "reporters", "test-data", "tests", "playwright.config.ts"]
 }

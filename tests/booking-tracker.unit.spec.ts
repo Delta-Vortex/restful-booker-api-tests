@@ -22,7 +22,7 @@ function setup(answers: Record<number, (ApiResult | Error)[]>) {
       deleted.push(id);
       return answer(201);
     },
-  });
+  }, () => ({ type: 'token', token: 'test' }));
   tracker.track(Object.keys(answers).map(Number));
   return { tracker, deleted };
 }

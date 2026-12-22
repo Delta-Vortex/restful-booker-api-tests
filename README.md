@@ -5,16 +5,21 @@ Automated API tests for the [Restful Booker](https://restful-booker.herokuapp.co
 - [Test plan and coverage](docs/TEST-PLAN.md)
 - [Test results](docs/TEST-RESULTS.md)
 - [Bug reports](docs/BUG-REPORTS.md)
+- [Investigation of parallel execution](docs/INVESTIGATION.md)
 
 ## Setup
 
-Requires [Node.js](https://nodejs.org/) 22 or newer and Git.
+Requires [Node.js](https://nodejs.org/) 22 or newer, Git, and [Docker](https://docs.docker.com/get-started/get-docker/) with Compose.
 
 ```bash
 git clone https://github.com/Delta-Vortex/restful-booker-api-tests.git
 cd restful-booker-api-tests
 npm ci
 ```
+
+Every run starts its own Restful Booker in Docker and removes it at the end. The first run builds the image, which takes a few minutes.
+
+**Without Docker:** set `BOOKER_RUNTIME` to `process`. The same version of the API then runs as a Node.js process. PowerShell: `$env:BOOKER_RUNTIME = "process"`
 
 ## Running the tests
 
@@ -23,7 +28,10 @@ npm ci
 | `npm test` | Run everything. Fails while known defects are open |
 | `npm run test:regression` | Everything except known defects. Must pass |
 | `npm run test:known-defects` | Only the tests that fail because of a documented defect |
-| `npm run test:unit` | Unit tests of the support code, no network needed |
+| `npm run test:resilience` | Outages, restarts, simultaneous runs and controlled failures. Must pass |
+| `npm run test:stability` | The regression ten times in a row. Must pass |
+| `npm run test:simultaneous` | Three pairs of independent regression runs. Must pass |
+| `npm run test:unit` | Unit tests of the support code |
 | `npx playwright test -g "API-008"` | Tests of one requirement |
 | `npm run report` | Open the HTML report of the last run |
 | `npm run typecheck` | Check the TypeScript code |
@@ -34,28 +42,37 @@ On Windows, use `npm.cmd` and `npx.cmd` if PowerShell blocks scripts.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `API_BASE_URL` | `https://restful-booker.herokuapp.com` | API under test, without a path |
+| `BOOKER_RUNTIME` | `docker` | How the private API runs: `docker` or `process` |
+| `API_BASE_URL` | not set | Use this API instead of a private one, without a path |
+| `RUN_ID` | generated | Name of the results folder. Must be different for runs at the same time |
 | `BOOKER_USERNAME` | `admin` | Login, public demo account from the API documentation |
 | `BOOKER_PASSWORD` | `password123` | Password of that account |
 
-PowerShell example: `$env:API_BASE_URL = "http://localhost:3001"; npm.cmd test`
+The version of the API is the commit in `package.json` (`restful-booker`). To update it, change the commit, run `npm install`, and run all tests again.
+
+**Shared public API:** set `API_BASE_URL` to `https://restful-booker.herokuapp.com` and run `npm test -- --project=api`. A server that is not local always gets one worker. More workers or repeated tests are refused.
 
 ## Project structure
 
 ```
 api/          Request helper, one method per endpoint
-support/      Fixtures (token, reset detection), booking cleanup, shared checks, redaction, failure classes
+environment/  Starts and stops the private API
+support/      Fixtures, reset detection, booking cleanup, checks, failure classes, fault proxy
 test-data/    Unique bookings, register of known defects
-tests/        API tests by area, preflight check, unit tests
+tests/        API tests by area, resilience tests, preflight check, unit tests
+scripts/      Repeated runs, opening the latest report
 reporters/    Lists every failure with its class
 docs/         Test plan, results, bug reports
 ```
 
 ## Results and evidence
 
-- `playwright-report/`: HTML report. Every failed test has a log of its requests and responses.
-- `test-results/summary.md`: every failure with its class (known defect, new failure, environment, automation) and the observed behaviour of the API.
-- `test-results/junit.xml`: JUnit results.
+Every run writes to its own folder, `test-results/<run ID>/`. Old folders can be deleted at any time.
+
+- `report/`: HTML report. Every failed test has a log of its requests and responses.
+- `summary.md`, `summary.json`: every failure with its class (known defect, new failure, environment, automation) and the observed behaviour of the API.
+- `server.log`: log of the private API.
+- `junit.xml`: JUnit results.
 
 Tokens, passwords and authorization headers are replaced by `***` in the log. Playwright traces are off because they would store them.
 
@@ -70,6 +87,8 @@ Tests of confirmed defects keep their normal assertions and fail until the defec
 | Job | Expected result |
 |---|---|
 | `regression` | Green. A failure is a new problem |
+| `resilience` | Green. A failure means that outages or restarts are not handled correctly |
+| `stability` | Green. Ten consecutive runs, three pairs of simultaneous runs, and sequential runs to compare the time |
 | `known-defects` | Red while documented defects are open |
 
-The jobs run one after the other because the API is shared. Both write the failure list to the job summary and upload the HTML report.
+The jobs run at the same time, each with its own API in Docker. All write to the job summary and upload their results.
