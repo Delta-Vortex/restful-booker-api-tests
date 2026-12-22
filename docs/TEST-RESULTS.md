@@ -10,11 +10,21 @@ The review added BUG-014 and BUG-015 and stricter checks for BUG-011 and BUG-012
 
 | Check | Where | Result |
 |---|---|---|
+| Regression | CI | 81 of 81 passed |
+| Regression, ten consecutive runs | CI | 10 of 10 passed, median 6.5 s |
+| Regression, three pairs of simultaneous runs | CI | 6 of 6 passed |
+| Regression, five sequential runs with one worker | CI | 5 of 5 passed, median 6.1 s |
+| Resilience and browser tests | CI | 19 of 19 passed |
+| Known defects | CI | 38 of 38 detected, 0 new failures |
+| Regression | Windows 11, Node.js process | 81 of 81 passed |
+| Resilience and browser tests | Windows 11, Node.js process, installed Chrome | 19 of 19 passed |
 | Regression | Linux, Node.js process | 81 of 81 passed |
 | Known defects | Linux, Node.js process | 38 of 38 detected, 0 new failures |
 | Resilience and browser tests | Linux, Node.js process, Chromium 159 | 19 of 19 passed |
 | Green integrity tests, each repeated 10 times | Linux, Node.js process | All passed |
 | Known-defect integrity tests, each repeated 8 times | Linux, Node.js process | The same 21 failures every time |
+
+CI: [API Tests #10](https://github.com/Delta-Vortex/restful-booker-api-tests/actions/runs/51076949584) on pull request #3, commit `b4beb4e`, 2026-12-22. `known-defects` is red as planned, the other jobs are green.
 
 ### First version
 
