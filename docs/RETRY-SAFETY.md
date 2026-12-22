@@ -6,9 +6,10 @@
 - **All three reported incidents were reproduced** in the local environment. The original logs are missing, so this shows causes that produce the symptoms, not that they were the cause in production.
 - **A duplicate does not need a second click.** Chrome repeats an interrupted `POST` by itself. One submission created two or three bookings.
 - **A booking can be saved with an error even without a network failure.** The API checks the `Accept` header only after saving (BUG-010).
-- **No booking was damaged or half saved.** Every interrupted request was processed completely or not at all.
+- **A repeated request can hit the booking of another guest,** because IDs are used again after a restart (BUG-014).
+- **An interrupted request is processed completely or not at all.** No booking was half saved.
 
-**Release recommendation:** do not release a retry function for creations, updates or deletions until BUG-010, BUG-011 and BUG-012 are fixed. The [recommendation of QA-006](TEST-RESULTS.md) not to release the API stays valid, because its defects are still open.
+**Release recommendation:** do not release a retry function for creations, updates or deletions until BUG-010, BUG-011, BUG-012 and BUG-014 are fixed. BUG-015 should be fixed at the same time, because it also changes bookings of other guests. The [recommendation of QA-006](TEST-RESULTS.md) not to release the API stays valid, because its defects are still open.
 
 ## The reported incidents
 
@@ -64,7 +65,7 @@ Disabling the button after the first click does not prevent this. Only the serve
 | Look for the booking by its dates | The filter does not find a booking on its exact checkin date (BUG-006) and returns the wrong checkouts (BUG-007) | API-006 |
 | Refuse bookings with identical data | Blocks real bookings, against API-004. It was tried in a copy of the application: 4 tests failed | API-004 |
 | Repeat an update later | Overwrites a newer update. `If-Match` is ignored | Recovery: a delayed update ..., BUG-012 |
-| Repeat a deletion or update after a restart | IDs start again at 1, so the request can hit the booking of another guest. An old token is refused, basic authentication is not | a deletion repeated after a restart ... |
+| Repeat a deletion or update after a restart | IDs start again at 1, so the request can hit the booking of another guest. An old token is refused, basic authentication is not | BUG-014 |
 | Repeat after an error status | 418 and 500 do not mean that nothing was saved (BUG-010) | BUG-010 |
 
 ## Recommended actions
@@ -73,12 +74,25 @@ Disabling the button after the first click does not prevent this. Only the serve
 |---|---|---|
 | 1 | Check the `Accept` header before saving, and support lists such as `application/json, text/plain, */*` | BUG-010 |
 | 1 | Support an `Idempotency-Key` for `POST /booking`: the client creates one key for each submission, and the server returns the first result for a repeated key. Save the key together with the booking, and handle two requests with the same key at the same time | BUG-011 |
+| 1 | Never use an ID again, also after a restart | BUG-014 |
+| 1 | Accept only the documented fields in `PUT` and `PATCH`. Never take `bookingid` or `$loki` from a request | BUG-015 |
 | 2 | Support `If-Match` for `PUT`, `PATCH` and `DELETE`, and answer 412 if the booking has changed. This needs strong ETags. The API sends weak ones now | BUG-012 |
 | 2 | Log a request ID, method, status and duration, also at the gateway, so that the next incident can be investigated | Missing logs |
 | 3 | Answer 404 for bookings that do not exist | BUG-013 |
-| 3 | Never use an ID again, also after a restart | Wrong booking changed |
 
-The header `Idempotency-Key` is a proposal, there is no requirement for it yet. If the team chooses another solution, the two BUG-011 tests must be adapted.
+### Proposed contract for repeated creations
+
+There is no requirement for this yet. The BUG-011 tests check this proposal. If the team decides differently, adapt them.
+
+| Request with `Idempotency-Key` | Answer | Bookings |
+|---|---|---|
+| New key | 200 with the new booking | 1 new |
+| Same key, same data | 200 with the ID and the data of the original booking | None new |
+| Same key, first request still in progress | 409, or wait and return the original booking | None new |
+| Same key, other data | 422 | None new |
+| Other key, same data | 200 with a new booking (API-004) | 1 new |
+
+Still to decide: how long a key is valid.
 
 ### Proposed retry policy
 
@@ -104,8 +118,12 @@ The tests were checked too:
 | Check | Result |
 |---|---|
 | New green tests repeated 15 times | All passed |
-| Known-defect tests repeated 10 times | The same 9 failures every time |
-| Copy of the application with BUG-010 to BUG-013 repaired | All integrity tests passed, so the defect tests recognise a fix |
+| Known-defect tests repeated 10 times | The same failures every time |
+| Copy of the application with BUG-010 to BUG-015 repaired | All integrity tests passed, so the defect tests recognise a fix |
+| Incomplete fix: repeated creation returns no ID or a wrong ID | 2 tests failed as they should |
+| Incomplete fix: a key is accepted for other data | 1 test failed as it should |
+| Incomplete fix: an old version is ignored, but answered with success instead of 412 | 3 tests failed as they should |
+| Incomplete fix: every `If-Match` is refused | 1 test failed as it should |
 | Copy that refuses identical bookings | 4 tests failed as they should |
 
 ## Limitations

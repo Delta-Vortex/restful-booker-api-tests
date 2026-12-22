@@ -22,6 +22,8 @@ export const bugs = {
   'BUG-011': 'An interrupted creation cannot be repeated without a duplicate',
   'BUG-012': 'A repeated update overwrites a newer one, If-Match is ignored',
   'BUG-013': 'Changing a booking that no longer exists is answered with 405',
+  'BUG-014': 'A request with an old ID changes the booking of another guest after a restart',
+  'BUG-015': 'An update can change the ID of a booking and damage other bookings',
 } as const;
 
 export type BugId = keyof typeof bugs;

@@ -43,7 +43,7 @@ export class BookerClient {
   createBooking = (data: unknown, headers?: Record<string, string>) => this.send('POST', '/booking', { data, headers });
   replaceBooking = (id: number, data: unknown, auth: Auth, headers?: Record<string, string>) => this.send('PUT', `/booking/${id}`, { data, auth, headers });
   updateBooking = (id: number, data: unknown, auth: Auth, headers?: Record<string, string>) => this.send('PATCH', `/booking/${id}`, { data, auth, headers });
-  deleteBooking = (id: number, auth: Auth) => this.send('DELETE', `/booking/${id}`, { auth });
+  deleteBooking = (id: number, auth: Auth, headers?: Record<string, string>) => this.send('DELETE', `/booking/${id}`, { auth, headers });
 
   private async send(method: string, path: string, { auth = { type: 'none' }, data, params, headers: extra }: RequestOptions = {}): Promise<ApiResult> {
     const headers: Record<string, string> = { Accept: 'application/json' };

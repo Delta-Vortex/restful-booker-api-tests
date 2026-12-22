@@ -1,30 +1,10 @@
-import { expect, test as base } from '@playwright/test';
 import { BookerClient, credentials } from '../api/booker-client';
 import type { Auth } from '../api/types';
-import { startServer, type BookerServer } from '../environment/booker-server';
-import { startFaultProxy } from '../support/fault-proxy';
 import { BookingTracker } from '../support/booking-tracker';
+import { startFaultProxy } from '../support/fault-proxy';
+import { expect, restart, test } from '../support/private-server';
 import { ResetSentinel } from '../support/reset-sentinel';
 import { newBooking } from '../test-data/booking-factory';
-
-// Every test stops or restarts a server of its own, so the other tests of the run are not affected.
-const test = base.extend<{ server: BookerServer; api: BookerClient }>({
-  server: async ({}, use) => {
-    const server = await startServer();
-    await use(server);
-    await server.dispose();
-  },
-  api: async ({ playwright, server }, use) => {
-    const context = await playwright.request.newContext({ baseURL: server.url });
-    await use(new BookerClient(context));
-    await context.dispose();
-  },
-});
-
-const restart = async (server: BookerServer) => {
-  await server.kill();
-  await server.start();
-};
 
 const login = async (api: BookerClient): Promise<Auth> => ({ type: 'token', token: (await api.createToken(credentials)).body.token });
 const foreignBooking = () => newBooking({ firstname: 'Other', lastname: 'Run' });
@@ -110,14 +90,12 @@ test('a crash after a creation loses the booking, so the same client error can m
   await proxy.close();
 });
 
-test('a deletion repeated after a restart removes the booking of another guest, unless it uses a token', async ({ server, api }) => {
+// With basic authentication the other booking is deleted: BUG-014.
+test('a deletion repeated after a restart with the old token does not affect the booking of another guest', async ({ server, api }) => {
   const token = await login(api);
   const { bookingid } = (await api.createBooking(newBooking())).body;
   await restart(server);
   expect((await api.createBooking(foreignBooking())).body.bookingid, 'the ID is used again').toBe(bookingid);
-
-  expect((await api.deleteBooking(bookingid, token)).status, 'the old token protects the other guest').toBe(403);
+  expect((await api.deleteBooking(bookingid, token)).status).toBe(403);
   expect((await api.getBooking(bookingid)).body.firstname).toBe('Other');
-  expect((await api.deleteBooking(bookingid, { type: 'basic' })).status, 'basic authentication does not').toBe(201);
-  expect((await api.getBooking(bookingid)).status).toBe(404);
 });

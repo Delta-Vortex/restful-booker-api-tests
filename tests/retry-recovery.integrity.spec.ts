@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { Auth } from '../api/types';
+import type { BookerClient } from '../api/booker-client';
+import type { Auth, Booking } from '../api/types';
 import { isLocal } from '../environment/target';
 import { differences, expectStored, messages, observe } from '../support/checks';
 import { breakConnection, expect, test, type UnreliableConnection } from '../support/unreliable-connection';
@@ -130,39 +131,97 @@ for (const [name, method, status] of [['full', 'replaceBooking', 418], ['partial
   });
 }
 
-const duplicate = () => knownDefect('BUG-011', { behaviour: '2 stored', failsWith: [messages.oneBooking] });
+// BUG-011: the proposed contract for Idempotency-Key (docs/RETRY-SAFETY.md).
+const newKey = () => ({ 'Idempotency-Key': randomUUID() });
 
-test('BUG-011 a creation repeated with the same Idempotency-Key creates one booking', duplicate(), async ({ connection, stored }) => {
+test('BUG-011 a creation repeated with the same key returns the original booking', knownDefect('BUG-011', { behaviour: '2 stored, HTTP 200 with another booking', failsWith: [messages.oneBooking, messages.originalReturned] }), async ({ connection, stored, api }) => {
   const data = newBooking();
-  const key = { 'Idempotency-Key': randomUUID() };
+  const key = newKey();
   await connection.interrupt('after', () => connection.api.createBooking(data, key));
-  await connection.api.createBooking(data, key);
+  const [original] = await stored(data.lastname);
+
+  const repeated = await connection.api.createBooking(data, key);
   const ids = await stored(data.lastname);
-  observe(`${ids.length} stored`);
-  expect(ids.length, messages.oneBooking).toBe(1);
+  observe(`${ids.length} stored, HTTP ${repeated.status} with ${repeated.body?.bookingid === original ? 'the original' : 'another'} booking`);
+  expect.soft(ids, messages.oneBooking).toEqual([original]);
+  expect.soft(repeated.body, messages.originalReturned).toStrictEqual({ bookingid: original, booking: data });
+  await expectStored(api, original, data);
 });
 
-test('BUG-011 simultaneous creations with the same Idempotency-Key create one booking', duplicate(), async ({ api, stored }) => {
+test('BUG-011 simultaneous creations with the same key lead to one booking', knownDefect('BUG-011', { behaviour: '3 stored, 3 IDs returned', failsWith: [messages.oneBooking, messages.originalReturned] }), async ({ api, stored }) => {
   const data = newBooking();
-  const key = { 'Idempotency-Key': randomUUID() };
-  await Promise.all([api.createBooking(data, key), api.createBooking(data, key)]);
+  const key = newKey();
+  const simultaneous = await Promise.all([api.createBooking(data, key), api.createBooking(data, key)]);
+  // 409 is allowed while the first request is being processed. After that, the booking must be returned.
+  const answers = [...simultaneous.filter((r) => r.status !== 409), await api.createBooking(data, key)];
+  const returned = [...new Set(answers.map((r) => r.body?.bookingid))];
   const ids = await stored(data.lastname);
-  observe(`${ids.length} stored`);
-  expect(ids.length, messages.oneBooking).toBe(1);
+  observe(`${ids.length} stored, ${returned.length} IDs returned`);
+  expect.soft(ids.length, messages.oneBooking).toBe(1);
+  expect.soft(returned, messages.originalReturned).toStrictEqual([ids[0]]);
 });
 
-test('BUG-012 an update for an old version of the booking is refused', knownDefect('BUG-012', { behaviour: 'HTTP 200, newer update lost', failsWith: [messages.newerKept] }), async ({ api, bookings, token }) => {
-  const { id, data } = await bookings.create();
-  const auth: Auth = { type: 'token', token };
+test('BUG-011 a key that was used for other data is refused', knownDefect('BUG-011', { behaviour: 'HTTP 200, 1 stored for the other data', failsWith: [messages.keyReused, messages.notStored] }), async ({ bookings, stored, api }) => {
+  const data = newBooking();
+  const other = newBooking();
+  const key = newKey();
+  const first = await api.createBooking(data, key);
+  bookings.track([first.body.bookingid]);
+  const { status } = await api.createBooking(other, key);
+  const ids = await stored(other.lastname);
+  observe(`HTTP ${status}, ${ids.length} stored for the other data`);
+  expect.soft(status, messages.keyReused).toBe(422);
+  expect.soft(ids, messages.notStored).toEqual([]);
+  await expectStored(api, first.body.bookingid, data);
+});
+
+test('Retry: identical bookings with different keys are separate bookings', async ({ api, stored }) => {
+  const data = newBooking();
+  const ids = [await api.createBooking(data, newKey()), await api.createBooking(data, newKey())].map((r) => r.body.bookingid);
+  expect(new Set(ids).size).toBe(2);
+  expect(await stored(data.lastname)).toEqual(ids);
+});
+
+// BUG-012: the API sends an ETag, so If-Match must protect a newer version.
+const versionOf = async (api: BookerClient, id: number): Promise<{ 'If-Match': string }> => {
   const { etag } = (await api.getBooking(id)).headers;
   expect(etag, 'setup: the API must send a version').toBeTruthy();
-  const newer = { ...data, totalprice: 400 };
-  expect((await api.replaceBooking(id, newer, auth)).status).toBe(200);
+  return { 'If-Match': etag };
+};
 
-  const { status } = await api.replaceBooking(id, { ...data, totalprice: 300 }, auth, { 'If-Match': etag });
-  const kept = differences((await api.getBooking(id)).body, newer).length === 0;
-  observe(`HTTP ${status}, newer update ${kept ? 'kept' : 'lost'}`);
-  expect(kept, messages.newerKept).toBe(true);
+const changes = {
+  PUT: (api: BookerClient, id: number, data: Booking, auth: Auth, version: Record<string, string>) => api.replaceBooking(id, { ...data, totalprice: 300 }, auth, version),
+  PATCH: (api: BookerClient, id: number, _data: Booking, auth: Auth, version: Record<string, string>) => api.updateBooking(id, { totalprice: 300 }, auth, version),
+  DELETE: (api: BookerClient, id: number, _data: Booking, auth: Auth, version: Record<string, string>) => api.deleteBooking(id, auth, version),
+};
+
+for (const [method, send] of Object.entries(changes)) {
+  const defect = knownDefect('BUG-012', { behaviour: `HTTP ${method === 'DELETE' ? 201 : 200}, newer update lost`, failsWith: [messages.outdatedRefused, messages.newerKept] });
+  test(`BUG-012 a ${method} for an old version of the booking is refused`, defect, async ({ api, bookings, token }) => {
+    const { id, data } = await bookings.create();
+    const auth: Auth = { type: 'token', token };
+    const old = await versionOf(api, id);
+    const newer = { ...data, totalprice: 400 };
+    expect((await api.replaceBooking(id, newer, auth)).status).toBe(200);
+
+    const { status } = await send(api, id, data, auth, old);
+    const kept = differences((await api.getBooking(id)).body, newer).length === 0;
+    observe(`HTTP ${status}, newer update ${kept ? 'kept' : 'lost'}`);
+    expect.soft(status, messages.outdatedRefused).toBe(412);
+    expect.soft(kept, messages.newerKept).toBe(true);
+  });
+}
+
+// Without this test, an API that refuses every If-Match would look correct.
+test('Retry: changes for the current version of the booking are accepted', async ({ api, bookings, token }) => {
+  const { id, data } = await bookings.create();
+  const auth: Auth = { type: 'token', token };
+  expect((await changes.PUT(api, id, data, auth, await versionOf(api, id))).status).toBe(200);
+  await expectStored(api, id, { ...data, totalprice: 300 });
+  expect((await api.updateBooking(id, { totalprice: 500 }, auth, await versionOf(api, id))).status).toBe(200);
+  await expectStored(api, id, { ...data, totalprice: 500 });
+  expect((await changes.DELETE(api, id, data, auth, await versionOf(api, id))).status).toBe(201);
+  expect((await api.getBooking(id)).status).toBe(404);
 });
 
 for (const method of ['PUT', 'PATCH', 'DELETE'] as const) {

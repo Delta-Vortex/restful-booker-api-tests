@@ -1,26 +1,14 @@
-import { expect, test as base, type Page } from '@playwright/test';
-import { BookerClient } from '../api/booker-client';
-import { startServer, type BookerServer } from '../environment/booker-server';
+import type { Page } from '@playwright/test';
+import type { BookerClient } from '../api/booker-client';
+import type { BookerServer } from '../environment/booker-server';
 import { startFaultProxy } from '../support/fault-proxy';
+import { expect, test } from '../support/private-server';
 import { newBooking } from '../test-data/booking-factory';
 
 // Chrome repeats a request by itself, also a POST, if a connection that it used before closes without
 // an answer. The page and the user do not notice. The production frontend is not available, so a page
 // with one fetch() call takes its place.
 const PAGE = '/page';
-
-const test = base.extend<{ server: BookerServer; api: BookerClient }>({
-  server: async ({}, use) => {
-    const server = await startServer();
-    await use(server);
-    await server.dispose();
-  },
-  api: async ({ playwright, server }, use) => {
-    const context = await playwright.request.newContext({ baseURL: server.url });
-    await use(new BookerClient(context));
-    await context.dispose();
-  },
-});
 
 /** Submits a booking once, and loses the first answers. Returns what the page saw and how many requests arrived. */
 async function submitOnce(page: Page, server: BookerServer, { lostAnswers, keepAlive }: { lostAnswers: number; keepAlive: boolean }) {

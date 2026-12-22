@@ -2,7 +2,23 @@
 
 ## QA-010: interrupted requests and retries
 
-Findings and release recommendation: [RETRY-SAFETY.md](RETRY-SAFETY.md). Tests: 124 with 4 workers, no retries.
+Findings and release recommendation: [RETRY-SAFETY.md](RETRY-SAFETY.md). Tests: 138 with 4 workers, no retries.
+
+### After the review changes
+
+The review added BUG-014 and BUG-015 and stricter checks for BUG-011 and BUG-012.
+
+| Check | Where | Result |
+|---|---|---|
+| Regression | Linux, Node.js process | 81 of 81 passed |
+| Known defects | Linux, Node.js process | 38 of 38 detected, 0 new failures |
+| Resilience and browser tests | Linux, Node.js process, Chromium 159 | 19 of 19 passed |
+| Green integrity tests, each repeated 10 times | Linux, Node.js process | All passed |
+| Known-defect integrity tests, each repeated 8 times | Linux, Node.js process | The same 21 failures every time |
+
+### First version
+
+124 tests, commit `bdce90c`.
 
 | Check | Where | Result |
 |---|---|---|

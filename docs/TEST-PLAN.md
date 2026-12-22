@@ -23,12 +23,13 @@ All eight endpoints of the [Restful Booker API](https://restful-booker.herokuapp
 | Observations | Invalid updates: the stored data must match what the response claims | 5 |
 | Concurrency | Simultaneous creations, full updates and partial updates do not mix or lose data | 3 |
 | Interrupted | Creation, updates and deletion that fail before or after processing, gateway timeout, disconnected client, and the retry after each | 11 |
-| Recovery, Concurrency (QA-010) | Lookup after a failure, identical bookings, delayed requests, simultaneous and partly interrupted creations | 7 |
-| BUG-010 to BUG-013 | Saved despite an error, repeated creation, update of an old version, missing booking | 9 |
+| Recovery, Retry, Concurrency (QA-010) | Lookup after a failure, identical bookings, delayed requests, simultaneous and partly interrupted creations, different keys, current version | 9 |
+| BUG-010 to BUG-013 | Saved despite an error, repeated creation, change of an old version, missing booking | 12 |
+| BUG-014, BUG-015 | Old ID after a restart, changed IDs, overwritten bookings | 9 |
 | Browser | Chrome repeats an interrupted creation by itself | 3 |
 | Resilience | Outage, restart, reset detection, safe cleanup, simultaneous runs, controlled failures, crash after a creation, repeated deletion after a restart | 16 |
 
-61 API tests, 27 integrity tests, 3 browser tests, 16 resilience tests, 1 preflight check and 16 unit tests of the support code: 124 in total.
+61 API tests, 41 integrity tests, 3 browser tests, 16 resilience tests, 1 preflight check and 16 unit tests of the support code: 138 in total.
 
 ## Approach
 
@@ -52,6 +53,7 @@ All eight endpoints of the [Restful Booker API](https://restful-booker.herokuapp
 | API-010 | The status is not documented. 401 and 403 are both accepted |
 | API-012 | Covers creation. Invalid updates are recorded as observations |
 | QA-010, repeated creation | Two submissions with the same data are two bookings (API-004). Only a repetition marked by the client is the same submission |
+| QA-010, `Idempotency-Key` | Not agreed yet. The tests check the contract proposed in [RETRY-SAFETY.md](RETRY-SAFETY.md) |
 | QA-010, error status | An error (4xx or 5xx) means that nothing was changed |
 | Required fields | All fields except `additionalneeds`. A name of only spaces counts as empty |
 
