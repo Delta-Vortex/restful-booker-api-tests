@@ -6,15 +6,23 @@ Findings and execution times: [INVESTIGATION.md](INVESTIGATION.md). Tests: 91 wi
 
 | Check | Where | Result |
 |---|---|---|
-| Regression, ten consecutive runs | Local, Node.js process | 10 of 10 passed, 60 tests each, median 4.3 s |
-| Regression, ten consecutive runs | Local, Docker | 10 of 10 passed, 60 tests each, median 5.4 s |
-| Regression, three pairs of simultaneous runs | Local, Docker | 6 of 6 passed |
-| Resilience tests | Local, Docker | 14 of 14 passed |
-| Known defects | Local, Docker | 17 of 17 detected, 0 new failures |
+| Regression | CI | 60 of 60 passed |
+| Regression, ten consecutive runs | CI | 10 of 10 passed, 60 tests each, median 5.5 s |
+| Regression, three pairs of simultaneous runs | CI | 6 of 6 passed |
+| Regression, five sequential runs with one worker | CI | 5 of 5 passed, median 5.1 s |
+| Resilience tests | CI | 14 of 14 passed |
+| Known defects | CI | 17 of 17 detected, 0 new failures |
+| Regression, ten consecutive runs | Windows 11, Node.js process | 10 of 10 passed, 60 tests each, median 1.9 s |
+| Resilience tests | Windows 11, Node.js process | 14 of 14 passed |
+| Regression, ten consecutive runs | Linux, Node.js process | 10 of 10 passed, 60 tests each, median 4.3 s |
+| Regression, ten consecutive runs | Linux, Docker | 10 of 10 passed, 60 tests each, median 5.4 s |
+| Regression, three pairs of simultaneous runs | Linux, Docker | 6 of 6 passed |
+| Resilience tests | Linux, Docker | 14 of 14 passed |
+| Known defects | Linux, Docker | 17 of 17 detected, 0 new failures |
 
-2026-12-22, Linux, 2 CPU cores, Node.js 22, Playwright 1.66.1. Docker Hub was not reachable from this machine, so the image was built with the application's Dockerfile on a replacement for `node:24` that contains Node.js 22. The real image is used in CI.
+CI: [API Tests #5](https://github.com/Delta-Vortex/restful-booker-api-tests/actions/runs/51059126265) on pull request #2, commit `3ce5cd3`, 2026-12-22, ubuntu-latest, Node.js 22, API in Docker with the real `node:24` image. The jobs `regression`, `resilience` and `stability` are green. `known-defects` is red as planned.
 
-CI: not run yet. The result is added after the first run of the pull request.
+Linux: 2026-12-22, 2 CPU cores, Node.js 22, Playwright 1.66.1. Docker Hub was not reachable from this machine, so its Docker results use a replacement for `node:24` that contains Node.js 22.
 
 # QA-006: API tests
 

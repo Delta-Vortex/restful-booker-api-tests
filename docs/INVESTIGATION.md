@@ -95,26 +95,41 @@ The new tests were checked by undoing the fixes. Reset detection by ID only: 2 t
 
 ## Execution times
 
-The times are for the regression tests. The new suite has 60 tests, the old one 56.
+### CI jobs, before and after
 
-| Server | Workers | Time |
+| | Before (QA-006, public API, 1 worker) | After (private API in Docker, 4 workers) |
 |---|---|---|
-| Public API, QA-006 in CI (whole job) | 1 | 46 s |
-| Local, before (QA-006 suite) | 1 | 2.8 s |
-| Local, after, Node.js process | 1 | 3.7 s |
-| Local, after, Node.js process | 4 | 4.3 s |
-| Local, after, Docker | 1 | 4.7 s |
-| Local, after, Docker | 4 | 5.4 s |
-| Local with 100 ms added to every request | 1 | 50 s |
-| Local with 100 ms added to every request | 4 | 14.5 s |
+| CI runs | [#1](https://github.com/Delta-Vortex/restful-booker-api-tests/actions/runs/50894725936), [#2](https://github.com/Delta-Vortex/restful-booker-api-tests/actions/runs/50895682309), [#3](https://github.com/Delta-Vortex/restful-booker-api-tests/actions/runs/50897934837), [#4](https://github.com/Delta-Vortex/restful-booker-api-tests/actions/runs/50899047070) | [#5](https://github.com/Delta-Vortex/restful-booker-api-tests/actions/runs/51059126265) |
+| Job `regression` | 46 s, 17 s, 26 s, 47 s | 37 s |
+| Job `known-defects` | 44 s, 33 s, 15 s, 20 s | 39 s |
+| Whole pipeline | 2 min 1 s, 1 min 19 s, 55 s, 1 min 30 s | 2 min 36 s |
 
-Medians, 2 CPU cores. The rows with 100 ms are two runs each and contain only the `api` project (45 tests).
+**CI is not faster.** The `regression` job is within the range of the old runs. The whole pipeline takes longer because of the new jobs `resilience` (1 min 23 s) and `stability` (2 min 26 s).
 
-**The private server saves the time, not the workers.** A local request takes about a millisecond, so a worker costs more to start than it saves. This did not change with 881 tests (38 s with one worker, 42 s with four). Four workers become 3.5 times faster when every request takes 100 ms, as on a remote server.
+In the `regression` job the test run took 27.4 s including the build of the Docker image. The same tests take 5.5 s when the image exists. The build therefore costs about 20 s in every job, which uses up the time saved by the private API.
 
-**Recommendation:** keep four workers. The suite is proven to be safe with them, the cost is about a second, and the benefit comes if the API gets slower. For the CI duration alone, one worker would do.
+### Regression without the image build
 
-CI evidence: [TEST-RESULTS.md](TEST-RESULTS.md).
+| Where | Suite | Workers | Time |
+|---|---|---|---|
+| CI, Docker | After | 1 | 5.1 s |
+| CI, Docker | After | 4 | 5.5 s |
+| Linux, 2 CPU cores, Node.js process | Before | 1 | 2.8 s |
+| Linux, 2 CPU cores, Node.js process | After | 1 | 3.7 s |
+| Linux, 2 CPU cores, Node.js process | After | 4 | 4.3 s |
+| Windows 11, Node.js process | After | 4 | 1.9 s |
+| Linux, 100 ms added to every request | After | 1 | 50 s |
+| Linux, 100 ms added to every request | After | 4 | 14.5 s |
+
+Medians. The suite has 60 tests, before 56. The rows with 100 ms are two runs each and contain only the `api` project (45 tests).
+
+**Four workers do not make this suite faster.** A local request takes about a millisecond, so a worker costs more to start than it saves. This did not change with 881 tests (38 s with one worker, 42 s with four). Four workers are 3.5 times faster when every request takes 100 ms, as on a remote server.
+
+### Recommendation
+
+Keep four workers. The suite is proven to be safe with them, the cost is below one second, and they help if the API gets slower. The result of this ticket is reliability, not speed.
+
+To shorten CI, avoid the image build: run the `regression` and `known-defects` jobs with `BOOKER_RUNTIME=process`, or store the finished image in a registry. This is not part of this change.
 
 ## Local and public application
 
