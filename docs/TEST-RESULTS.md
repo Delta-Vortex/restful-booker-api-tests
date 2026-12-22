@@ -6,13 +6,23 @@ Findings and release recommendation: [RETRY-SAFETY.md](RETRY-SAFETY.md). Tests: 
 
 | Check | Where | Result |
 |---|---|---|
+| Regression | CI | 79 of 79 passed |
+| Regression, ten consecutive runs | CI | 10 of 10 passed, median 5.2 s |
+| Regression, three pairs of simultaneous runs | CI | 6 of 6 passed |
+| Regression, five sequential runs with one worker | CI | 5 of 5 passed, median 4.5 s |
+| Resilience and browser tests | CI | 19 of 19 passed |
+| Known defects | CI | 26 of 26 detected, 0 new failures |
+| Regression | Windows 11, Node.js process | 79 of 79 passed |
+| Resilience and browser tests | Windows 11, Node.js process, installed Chrome | 19 of 19 passed |
 | Regression | Linux, Node.js process | 79 of 79 passed (before QA-010: 60 of 60) |
 | Known defects | Linux, Node.js process | 26 of 26 detected, 0 new failures (before QA-010: 17 of 17) |
 | Resilience and browser tests | Linux, Node.js process, Chromium 159 | 19 of 19 passed |
 | Regression, ten consecutive runs | Linux, Node.js process | 10 of 10 passed, median 7.4 s |
 | Regression, three pairs of simultaneous runs | Linux, Node.js process | 6 of 6 passed |
 
-Linux: 2026-12-22, 2 CPU cores, Node.js 22, Playwright 1.66.1. The API did not run in Docker on this machine. CI does that.
+CI: [API Tests #8](https://github.com/Delta-Vortex/restful-booker-api-tests/actions/runs/51071178945) on pull request #3, commit `bdce90c`, 2026-12-22, ubuntu-latest, Node.js 22, API in Docker. The jobs `regression`, `resilience` and `stability` are green. `known-defects` is red as planned.
+
+Linux: 2026-12-22, 2 CPU cores, Node.js 22, Playwright 1.66.1, without Docker.
 
 ## QA-009: parallel execution
 
