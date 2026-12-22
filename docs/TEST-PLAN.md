@@ -1,8 +1,8 @@
-# Test Plan - Restful Booker API (QA-006, QA-009)
+# Test Plan - Restful Booker API (QA-006, QA-009, QA-010)
 
 ## Scope
 
-All eight endpoints of the [Restful Booker API](https://restful-booker.herokuapp.com/apidoc/index.html), tested with HTTP requests only. JSON is the only format tested. XML, form data, load and security testing are out of scope. QA-009 added parallel execution, outages and restarts.
+All eight endpoints of the [Restful Booker API](https://restful-booker.herokuapp.com/apidoc/index.html), tested with HTTP requests only. JSON is the only format tested. XML, form data, load and security testing are out of scope. QA-009 added parallel execution, outages and restarts. QA-010 added interrupted requests, retries and recovery.
 
 ## Coverage
 
@@ -22,9 +22,13 @@ All eight endpoints of the [Restful Booker API](https://restful-booker.herokuapp
 | API-012 | Empty names (3), missing required fields (7), negative price, checkout before checkin; no record created | 12 |
 | Observations | Invalid updates: the stored data must match what the response claims | 5 |
 | Concurrency | Simultaneous creations, full updates and partial updates do not mix or lose data | 3 |
-| Resilience | Outage, restart, reset detection, safe cleanup, simultaneous runs, controlled failures | 14 |
+| Interrupted | Creation, updates and deletion that fail before or after processing, gateway timeout, disconnected client, and the retry after each | 11 |
+| Recovery, Concurrency (QA-010) | Lookup after a failure, identical bookings, delayed requests, simultaneous and partly interrupted creations | 7 |
+| BUG-010 to BUG-013 | Saved despite an error, repeated creation, update of an old version, missing booking | 9 |
+| Browser | Chrome repeats an interrupted creation by itself | 3 |
+| Resilience | Outage, restart, reset detection, safe cleanup, simultaneous runs, controlled failures, crash after a creation, repeated deletion after a restart | 16 |
 
-61 API tests, 14 resilience tests, 1 preflight check and 15 unit tests of the support code: 91 in total.
+61 API tests, 27 integrity tests, 3 browser tests, 16 resilience tests, 1 preflight check and 16 unit tests of the support code: 124 in total.
 
 ## Approach
 
@@ -35,6 +39,8 @@ All eight endpoints of the [Restful Booker API](https://restful-booker.herokuapp
 - **Cleanup:** runs after every test, also after a failure. A booking is deleted only if its name shows that this run created it, because the API may reuse IDs after a reset. It is deleted with a token from before the booking was created, which a restarted server refuses. If the ownership cannot be verified, for example because the request returns HTTP 500, the booking is not deleted and the test fails with a cleanup error.
 - **Environment:** every run starts its own Restful Booker (fixed commit, UTC) and writes to its own results folder.
 - **Parallel execution:** four workers, no retries, no fixed waits. A server that is not local gets one worker.
+- **Interrupted requests:** a proxy closes the connection at an exact request, so nothing depends on timing. Every test proves whether the application processed the request. Failures are only caused on local servers, the proxy refuses any other.
+- **Risk tests:** `Interrupted`, `Recovery` and `Browser` tests describe what the application does today, also where that is a risk, e.g. a duplicate after a retry. If one fails, the behaviour has changed: review the retry rules in [RETRY-SAFETY.md](RETRY-SAFETY.md).
 - **Restarts:** resilience tests stop and restart servers of their own, never the server of the run.
 
 ## Interpretations
@@ -45,6 +51,8 @@ All eight endpoints of the [Restful Booker API](https://restful-booker.herokuapp
 | API-006 | The documentation defines both date filters as "greater than or equal to" |
 | API-010 | The status is not documented. 401 and 403 are both accepted |
 | API-012 | Covers creation. Invalid updates are recorded as observations |
+| QA-010, repeated creation | Two submissions with the same data are two bookings (API-004). Only a repetition marked by the client is the same submission |
+| QA-010, error status | An error (4xx or 5xx) means that nothing was changed |
 | Required fields | All fields except `additionalneeds`. A name of only spaces counts as empty |
 
 ## Failure classes (AUT-010)

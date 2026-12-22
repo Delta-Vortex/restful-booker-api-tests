@@ -9,6 +9,10 @@ export const messages = {
   rejected: 'invalid booking must be rejected with a client error (4xx)',
   notStored: 'no record may be created',
   filter: 'filter must return exactly the matching booking',
+  errorChangesNothing: 'an error response must mean that nothing was changed',
+  oneBooking: 'one submission must create one booking, also when it is repeated',
+  newerKept: 'a repeated update must not overwrite a newer one',
+  missing: 'a booking that no longer exists must be answered with 404 or 410',
 };
 
 /** Records what the API really did, so a known defect is recognised by its behaviour. */

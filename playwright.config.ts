@@ -37,6 +37,9 @@ export default defineConfig({
     { name: 'unit', testMatch: '**/*.unit.spec.ts' },
     { name: 'preflight', testMatch: '**/preflight.setup.ts' },
     { name: 'api', testMatch: '**/*.api.spec.ts', dependencies: ['preflight'] },
+    { name: 'integrity', testMatch: '**/*.integrity.spec.ts', dependencies: ['preflight'] },
+    // The Chrome installed on this machine. GitHub's ubuntu-latest has one too.
+    { name: 'browser', testMatch: '**/*.browser.spec.ts', use: { channel: 'chrome' } },
     { name: 'resilience', testMatch: '**/*.resilience.spec.ts' },
   ],
 });

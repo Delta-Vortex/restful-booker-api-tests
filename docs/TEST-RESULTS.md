@@ -1,5 +1,19 @@
 # Test Results - Restful Booker API
 
+## QA-010: interrupted requests and retries
+
+Findings and release recommendation: [RETRY-SAFETY.md](RETRY-SAFETY.md). Tests: 124 with 4 workers, no retries.
+
+| Check | Where | Result |
+|---|---|---|
+| Regression | Linux, Node.js process | 79 of 79 passed (before QA-010: 60 of 60) |
+| Known defects | Linux, Node.js process | 26 of 26 detected, 0 new failures (before QA-010: 17 of 17) |
+| Resilience and browser tests | Linux, Node.js process, Chromium 159 | 19 of 19 passed |
+| Regression, ten consecutive runs | Linux, Node.js process | 10 of 10 passed, median 7.4 s |
+| Regression, three pairs of simultaneous runs | Linux, Node.js process | 6 of 6 passed |
+
+Linux: 2026-12-22, 2 CPU cores, Node.js 22, Playwright 1.66.1. The API did not run in Docker on this machine. CI does that.
+
 ## QA-009: parallel execution
 
 Findings and execution times: [INVESTIGATION.md](INVESTIGATION.md). Tests: 91 with 4 workers, no retries.

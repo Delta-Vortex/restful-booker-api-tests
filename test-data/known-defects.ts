@@ -18,6 +18,10 @@ export const bugs = {
   'BUG-006': 'Checkin filter excludes bookings on the exact date',
   'BUG-007': 'Checkout filter returns earlier instead of later checkouts',
   'BUG-008': 'Decimals of the total price are cut off',
+  'BUG-010': 'Bookings are saved although the API answers with an error',
+  'BUG-011': 'An interrupted creation cannot be repeated without a duplicate',
+  'BUG-012': 'A repeated update overwrites a newer one, If-Match is ignored',
+  'BUG-013': 'Changing a booking that no longer exists is answered with 405',
 } as const;
 
 export type BugId = keyof typeof bugs;
