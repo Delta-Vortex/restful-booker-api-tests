@@ -1,0 +1,11 @@
+# One isolated Restful Booker for one test run. Started by environment/booker-server.ts, which sets
+# the variables and a unique project name. The application is built with its own Dockerfile.
+services:
+  restful-booker:
+    image: restful-booker:${BOOKER_COMMIT:?}
+    build:
+      context: https://github.com/mwinteringham/restful-booker.git#${BOOKER_COMMIT:?}
+    environment:
+      TZ: UTC # the application formats dates in the server's time zone (docs/INVESTIGATION.md, BUG-009)
+    ports:
+      - '127.0.0.1:${BOOKER_PORT:?}:3001'

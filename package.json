@@ -9,15 +9,19 @@
   },
   "scripts": {
     "test": "playwright test",
-    "test:regression": "playwright test --grep-invert @known-defect",
+    "test:regression": "playwright test --project=unit --project=api --grep-invert @known-defect",
     "test:known-defects": "playwright test --project=api --grep @known-defect",
+    "test:resilience": "playwright test --project=resilience",
     "test:unit": "playwright test --project=unit",
-    "report": "playwright show-report",
+    "test:stability": "node scripts/repeat-runs.mjs --runs 10 --name stability",
+    "test:simultaneous": "node scripts/repeat-runs.mjs --runs 6 --simultaneous 2 --name simultaneous",
+    "report": "node scripts/open-report.mjs",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
+    "restful-booker": "github:mwinteringham/restful-booker#619d03162c050baae7d22fdcf983a22f9da6faed",
     "typescript": "^7.1.2"
   }
 }

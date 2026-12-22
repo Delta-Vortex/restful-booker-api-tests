@@ -1,8 +1,8 @@
-# Test Plan - Restful Booker API (QA-006)
+# Test Plan - Restful Booker API (QA-006, QA-009)
 
 ## Scope
 
-All eight endpoints of the [Restful Booker API](https://restful-booker.herokuapp.com/apidoc/index.html), tested with HTTP requests only. JSON is the only format tested. XML, form data, load and security testing are out of scope.
+All eight endpoints of the [Restful Booker API](https://restful-booker.herokuapp.com/apidoc/index.html), tested with HTTP requests only. JSON is the only format tested. XML, form data, load and security testing are out of scope. QA-009 added parallel execution, outages and restarts.
 
 ## Coverage
 
@@ -21,8 +21,10 @@ All eight endpoints of the [Restful Booker API](https://restful-booker.herokuapp
 | API-011 | A nonexistent booking returns 404 | 1 |
 | API-012 | Empty names (3), missing required fields (7), negative price, checkout before checkin; no record created | 12 |
 | Observations | Invalid updates: the stored data must match what the response claims | 5 |
+| Concurrency | Simultaneous creations, full updates and partial updates do not mix or lose data | 3 |
+| Resilience | Outage, restart, reset detection, safe cleanup, simultaneous runs, controlled failures | 14 |
 
-58 API tests, 1 preflight check and 14 unit tests of the support code: 73 in total.
+61 API tests, 14 resilience tests, 1 preflight check and 15 unit tests of the support code: 91 in total.
 
 ## Approach
 
@@ -30,8 +32,10 @@ All eight endpoints of the [Restful Booker API](https://restful-booker.herokuapp
 - **Expected results** come from the ticket and the API documentation, not from observed behaviour.
 - **Independence:** every test creates its own bookings with unique names. Tests can run alone and in any order.
 - **Shared data:** no predefined IDs or record counts are used. Date filters are combined with a unique name so bookings of other users cannot interfere.
-- **Cleanup:** runs after every test, also after a failure. A booking is deleted only if its name shows that this run created it, because the API may reuse IDs after a reset. If the ownership cannot be verified, for example because the request returns HTTP 500, the booking is not deleted and the test fails with a cleanup error.
-- **Load:** one worker, no retries.
+- **Cleanup:** runs after every test, also after a failure. A booking is deleted only if its name shows that this run created it, because the API may reuse IDs after a reset. It is deleted with a token from before the booking was created, which a restarted server refuses. If the ownership cannot be verified, for example because the request returns HTTP 500, the booking is not deleted and the test fails with a cleanup error.
+- **Environment:** every run starts its own Restful Booker (fixed commit, UTC) and writes to its own results folder.
+- **Parallel execution:** four workers, no retries, no fixed waits. A server that is not local gets one worker.
+- **Restarts:** resilience tests stop and restart servers of their own, never the server of the run.
 
 ## Interpretations
 
@@ -56,5 +60,5 @@ A data reset is detected with a separate booking that no test touches. If a test
 
 ## Risks
 
-- The public API can be slow, asleep or changed without notice.
+- The local version can differ from the public one. The public API can be slow, asleep or changed without notice.
 - A reset can make a test fail (reported as environment). It cannot make a failing test pass.

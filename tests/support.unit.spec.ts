@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { isLocal } from '../environment/target';
 import { differences } from '../support/checks';
 import { classifyFailure, headline } from '../support/failure-class';
 import { redact } from '../support/redact';
@@ -62,4 +63,9 @@ test('differences lists every wrong field with its actual value', () => {
 
 test('headline returns the first line without prefix', () => {
   expect(headline(assertion('some message'))).toBe('some message');
+});
+
+test('only this machine counts as a local server', () => {
+  for (const url of ['http://localhost:3001', 'http://127.0.0.1:3001', 'http://[::1]:3001']) expect(isLocal(url), url).toBe(true);
+  for (const url of ['https://restful-booker.herokuapp.com', 'http://localhost.example.com', 'http://192.168.1.20:3001']) expect(isLocal(url), url).toBe(false);
 });

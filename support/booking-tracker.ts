@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import type { ApiResult, BookerClient } from '../api/booker-client';
-import type { Booking } from '../api/types';
+import type { Auth, Booking } from '../api/types';
 import { isOwnBooking, newBooking } from '../test-data/booking-factory';
 import { ENVIRONMENT_PREFIX } from './environment-error';
 import { CLEANUP_PREFIX } from './failure-class';
@@ -23,7 +23,15 @@ export function ownership({ status, body }: Pick<ApiResult, 'status' | 'body'>):
 export class BookingTracker {
   private readonly ids = new Set<number>();
 
-  constructor(private readonly api: Pick<BookerClient, 'createBooking' | 'getBooking' | 'deleteBooking'>) {}
+  /**
+   * @param auth Must be a token issued before the bookings are created, not basic authentication. A
+   * restarted server reuses the IDs but refuses old tokens, so cleanup cannot delete the booking of
+   * another run, even if the restart happens between the ownership check and the deletion.
+   */
+  constructor(
+    private readonly api: Pick<BookerClient, 'createBooking' | 'getBooking' | 'deleteBooking'>,
+    private readonly auth: () => Auth,
+  ) {}
 
   /** Creates a valid booking as test setup. */
   async create(overrides: Partial<Booking> = {}): Promise<{ id: number; data: Booking }> {
@@ -69,8 +77,9 @@ export class BookingTracker {
     if (owner === 'unknown') {
       return `booking ${id} was not deleted because its ownership could not be verified (GET returned ${found.status})`;
     }
-    await this.api.deleteBooking(id, { type: 'basic' });
+    const deletion = await this.api.deleteBooking(id, this.auth());
     const after = await this.api.getBooking(id);
-    return after.status === 404 ? undefined : `deletion of booking ${id} was not confirmed (GET returned ${after.status})`;
+    if (['gone', 'foreign'].includes(ownership(after))) return undefined;
+    return `deletion of booking ${id} was not confirmed (DELETE returned ${deletion.status}, GET returned ${after.status})`;
   }
 }

@@ -1,4 +1,22 @@
-# Test Results - Restful Booker API (QA-006)
+# Test Results - Restful Booker API
+
+## QA-009: parallel execution
+
+Findings and execution times: [INVESTIGATION.md](INVESTIGATION.md). Tests: 91 with 4 workers, no retries.
+
+| Check | Where | Result |
+|---|---|---|
+| Regression, ten consecutive runs | Local, Node.js process | 10 of 10 passed, 60 tests each, median 4.3 s |
+| Regression, ten consecutive runs | Local, Docker | 10 of 10 passed, 60 tests each, median 5.4 s |
+| Regression, three pairs of simultaneous runs | Local, Docker | 6 of 6 passed |
+| Resilience tests | Local, Docker | 14 of 14 passed |
+| Known defects | Local, Docker | 17 of 17 detected, 0 new failures |
+
+2026-12-22, Linux, 2 CPU cores, Node.js 22, Playwright 1.66.1. Docker Hub was not reachable from this machine, so the image was built with the application's Dockerfile on a replacement for `node:24` that contains Node.js 22. The real image is used in CI.
+
+CI: not run yet. The result is added after the first run of the pull request.
+
+# QA-006: API tests
 
 ## Release recommendation
 

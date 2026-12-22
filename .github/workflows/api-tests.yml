@@ -10,20 +10,15 @@ on:
 permissions:
   contents: read
 
-# The API is shared and public: never run two workflows against it at the same time.
-concurrency:
-  group: restful-booker-api
-  cancel-in-progress: false
-
-env:
-  # Optional repository variable (Settings > Secrets and variables > Actions > Variables).
-  API_BASE_URL: ${{ vars.API_BASE_URL }}
-
+# Every job starts its own Restful Booker in Docker (environment/), so jobs and workflows can run at
+# the same time. The shared public API is not used.
 jobs:
   # Must be green: a failure here is a new problem.
   regression:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      RUN_ID: regression
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -38,25 +33,82 @@ jobs:
         run: npm run test:regression
       - name: Summary
         if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
-        run: cat test-results/summary.md >> "$GITHUB_STEP_SUMMARY"
+        run: cat test-results/regression/summary.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
         with:
           name: report-regression
-          path: |
-            playwright-report/
-            test-results/junit.xml
-            test-results/summary.md
+          path: test-results/
           overwrite: true
           retention-days: 14
 
-  # Red while confirmed application defects are open (docs/BUG-REPORTS.md). Starts after the
-  # regression job, also when that failed, so only one job uses the shared API at a time.
-  known-defects:
-    needs: regression
-    if: ${{ !cancelled() }}
+  # Must be green: outages, restarts, simultaneous runs and controlled failures are handled correctly.
+  resilience:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      RUN_ID: resilience
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run resilience tests
+        id: tests
+        run: npm run test:resilience
+      - name: Summary
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        run: cat test-results/resilience/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        with:
+          name: report-resilience
+          path: test-results/
+          overwrite: true
+          retention-days: 14
+
+  # Must be green: ten consecutive runs, then three pairs of simultaneous runs, all without a failure.
+  # The sequential runs on the same machine are the reference for the execution time.
+  stability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the API image, so that it is not part of the measured times
+        run: npx playwright test --project=preflight
+      - name: Ten consecutive runs
+        id: tests
+        run: npm run test:stability
+      - name: Simultaneous runs
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        run: npm run test:simultaneous
+      - name: Sequential reference
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        run: node scripts/repeat-runs.mjs --runs 5 --name sequential -- --workers=1
+      - name: Summary
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        run: cat test-results/*.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        with:
+          name: report-stability
+          path: test-results/
+          overwrite: true
+          retention-days: 14
+
+  # Red while confirmed application defects are open (docs/BUG-REPORTS.md).
+  known-defects:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RUN_ID: known-defects
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -69,14 +121,11 @@ jobs:
         run: npm run test:known-defects
       - name: Summary
         if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
-        run: cat test-results/summary.md >> "$GITHUB_STEP_SUMMARY"
+        run: cat test-results/known-defects/summary.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
         with:
           name: report-known-defects
-          path: |
-            playwright-report/
-            test-results/junit.xml
-            test-results/summary.md
+          path: test-results/
           overwrite: true
           retention-days: 14

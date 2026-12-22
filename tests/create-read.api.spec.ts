@@ -24,7 +24,11 @@ test('API-004 identical bookings get different IDs and are both stored', async (
   await expectStored(api, second.body.bookingid, data);
 });
 
-const { additionalneeds: _omitted, ...withoutNeeds } = newBooking();
+/** Built for every test: a shared object would give parallel or repeated tests the same names. */
+function withoutNeeds(): Booking {
+  const { additionalneeds: _omitted, ...booking } = newBooking();
+  return booking;
+}
 
 // toStrictEqual also compares data types: "250" or "true" as text would fail.
 const readCases: [string, () => Booking][] = [
@@ -34,7 +38,7 @@ const readCases: [string, () => Booking][] = [
   ['checkin and checkout on the same day', () => newBooking({ bookingdates: { checkin: '2031-03-10', checkout: '2031-03-10' } })],
   ['a leap day', () => newBooking({ bookingdates: { checkin: '2032-02-29', checkout: '2032-03-01' } })],
   ['accents and an apostrophe', () => newBooking({ additionalneeds: "Crème brûlée, O'Brien, 毛布" })],
-  ['no additional needs', () => withoutNeeds],
+  ['no additional needs', withoutNeeds],
 ];
 
 for (const [name, build] of readCases) {

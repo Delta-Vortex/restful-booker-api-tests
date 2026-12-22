@@ -1,4 +1,4 @@
-# Bug Reports - Restful Booker API (QA-006)
+# Bug Reports - Restful Booker API (QA-006, QA-009)
 
 | Bug ID | Title | Severity | Requirement |
 |---|---|---|---|
@@ -10,10 +10,11 @@
 | BUG-006 | Checkin filter excludes bookings on the exact date | Medium | API-006 |
 | BUG-007 | Checkout filter returns earlier instead of later checkouts | High | API-006 |
 | BUG-008 | Decimals of the total price are cut off | High | API-005 |
+| BUG-009 | Booking dates are one day early on servers west of UTC | Medium | API-005 |
 
-**Environment:** https://restful-booker.herokuapp.com, tested on 2026-12-21 with Playwright 1.66.1 on Windows 11 and on GitHub Actions (ubuntu-latest)
+**Environment (BUG-001 to BUG-008):** https://restful-booker.herokuapp.com, tested on 2026-12-21 with Playwright 1.66.1 on Windows 11 and on GitHub Actions (ubuntu-latest)
 
-**Status:** all open. **Reproducibility:** always, in two local runs and in [CI run #1](https://github.com/Delta-Vortex/restful-booker-api-tests/actions/runs/50894725936). See [TEST-RESULTS.md](TEST-RESULTS.md)
+**Status:** all open. **Reproducibility:** always, in two local runs and in [CI run #1](https://github.com/Delta-Vortex/restful-booker-api-tests/actions/runs/50894725936). See [TEST-RESULTS.md](TEST-RESULTS.md). BUG-001 to BUG-008 also occur in the local application, commit `619d031` (2026-12-22).
 
 The steps use this valid booking:
 
@@ -160,6 +161,25 @@ All requests use `Content-Type: application/json` and `Accept: application/json`
 **Impact:** Prices change without an error.
 
 **Tests:** API-005 a decimal price is retrieved unchanged
+
+## BUG-009 - Booking dates are one day early on servers west of UTC
+
+**Severity:** Medium | **Requirement:** API-005 | **Environment:** local application, commit `619d031`, Node.js 22, 2026-12-22
+
+**Steps to reproduce**
+
+1. Start the application with the environment variable `TZ=America/New_York`.
+2. Send `POST /booking` with the valid booking (checkin `2031-03-10`, checkout `2031-03-15`).
+
+**Expected:** The response contains the submitted dates.
+
+**Actual:** Checkin `2031-03-09` and checkout `2031-03-14`.
+
+**Cause:** `helpers/parser.js` reads the date as midnight UTC and formats it in the time zone of the server.
+
+**Impact:** Guests get the wrong arrival and departure dates. Does not occur on a server that runs in UTC, so severity depends on where the application is hosted.
+
+**Tests:** none. The test environment always runs in UTC to keep the other results stable.
 
 ## Observations (not counted as defects)
 

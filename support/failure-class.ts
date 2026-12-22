@@ -1,6 +1,8 @@
 import { ENVIRONMENT_PREFIX } from './environment-error';
 
 export const RESET_ANNOTATION = 'environment-reset';
+/** On a test that is not affected itself: the reset happened before it started. */
+export const RESET_NOTICE_ANNOTATION = 'environment-reset-noticed';
 export const REGISTERED_ANNOTATION = 'registered-defect';
 export const OBSERVED_ANNOTATION = 'observed-behaviour';
 export const CLEANUP_PREFIX = 'cleanup failed:';
