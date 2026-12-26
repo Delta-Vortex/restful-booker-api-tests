@@ -1,5 +1,21 @@
 # Test Results - Restful Booker API
 
+## QA-012: performance
+
+Findings and release recommendation: [PERFORMANCE.md](PERFORMANCE.md). Complete tables: [PERFORMANCE-RESULTS.md](PERFORMANCE-RESULTS.md).
+
+| Check | Where | Result |
+|---|---|---|
+| Performance suite, 85 minutes | Linux, Node.js process | 22 of 22 passed |
+| Requirements: 30 requests per second for 5 minutes, 1,000 bookings | Linux, Node.js process | 3 of 3 runs met all limits |
+| Requirements: 30 requests per second for 5 minutes, 10,000 bookings | Linux, Node.js process | 3 of 3 runs met all limits |
+| Regression | Linux, Node.js process | 89 of 89 passed (before QA-012: 81 of 81) |
+| Known defects | Linux, Node.js process | 38 of 38 detected, 0 new failures |
+| Resilience tests | Linux, Node.js process | 16 of 16 passed |
+| Browser tests | Linux, Node.js process, installed Chrome | 3 of 3 passed |
+
+Linux: 2026-12-26, 2 CPU cores, Node.js 22.24.0. New defect: BUG-016. The results in CI are in the checks of the pull request.
+
 ## QA-010: interrupted requests and retries
 
 Findings and release recommendation: [RETRY-SAFETY.md](RETRY-SAFETY.md). Tests: 138 with 4 workers, no retries.

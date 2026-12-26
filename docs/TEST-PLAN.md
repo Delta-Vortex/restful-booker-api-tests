@@ -1,8 +1,8 @@
-# Test Plan - Restful Booker API (QA-006, QA-009, QA-010)
+# Test Plan - Restful Booker API (QA-006, QA-009, QA-010, QA-012)
 
 ## Scope
 
-All eight endpoints of the [Restful Booker API](https://restful-booker.herokuapp.com/apidoc/index.html), tested with HTTP requests only. JSON is the only format tested. XML, form data, load and security testing are out of scope. QA-009 added parallel execution, outages and restarts. QA-010 added interrupted requests, retries and recovery.
+All eight endpoints of the [Restful Booker API](https://restful-booker.herokuapp.com/apidoc/index.html), tested with HTTP requests only. JSON is the only format tested. XML, form data and security testing are out of scope. QA-009 added parallel execution, outages and restarts. QA-010 added interrupted requests, retries and recovery. QA-012 added performance tests.
 
 ## Coverage
 
@@ -29,7 +29,17 @@ All eight endpoints of the [Restful Booker API](https://restful-booker.herokuapp
 | Browser | Chrome repeats an interrupted creation by itself | 3 |
 | Resilience | Outage, restart, reset detection, safe cleanup, simultaneous runs, controlled failures, crash after a creation, repeated deletion after a restart | 16 |
 
-61 API tests, 41 integrity tests, 3 browser tests, 16 resilience tests, 1 preflight check and 16 unit tests of the support code: 138 in total.
+61 API tests, 41 integrity tests, 3 browser tests, 16 resilience tests, 1 preflight check and 24 unit tests of the support code: 146 in total.
+
+The performance tests are a separate suite with 22 tests (`npm run test:performance`):
+
+| Tests | What is checked | Number |
+|---|---|---|
+| Generator | The load generator is fast enough, and it notices slow, failed and wrong answers | 5 |
+| Requirements | The limits of QA-012 with 1,000 and 10,000 bookings, three runs each | 6 |
+| Capacity | Rising load until a limit is missed, three times for each size, and simultaneous requests | 8 |
+| Known defects | Load does not change the answers of BUG-006 and BUG-007 and causes no other wrong ones | 1 |
+| Diagnosis | Time of single requests with up to 50,000 bookings, CPU profile | 2 |
 
 ## Approach
 
@@ -42,6 +52,7 @@ All eight endpoints of the [Restful Booker API](https://restful-booker.herokuapp
 - **Parallel execution:** four workers, no retries, no fixed waits. A server that is not local gets one worker.
 - **Interrupted requests:** a proxy closes the connection at an exact request, so nothing depends on timing. Every test proves whether the application processed the request. Failures are only caused on local servers, the proxy refuses any other.
 - **Risk tests:** `Interrupted`, `Recovery` and `Browser` tests describe what the application does today, also where that is a risk, e.g. a duplicate after a retry. If one fails, the behaviour has changed: review the retry rules in [RETRY-SAFETY.md](RETRY-SAFETY.md).
+- **Performance:** workload, limits and method are in [PERFORMANCE.md](PERFORMANCE.md). Load tests always use an API on this machine and can not be sent to another one.
 - **Restarts:** resilience tests stop and restart servers of their own, never the server of the run.
 
 ## Interpretations
@@ -55,6 +66,8 @@ All eight endpoints of the [Restful Booker API](https://restful-booker.herokuapp
 | QA-010, repeated creation | Two submissions with the same data are two bookings (API-004). Only a repetition marked by the client is the same submission |
 | QA-010, `Idempotency-Key` | Not agreed yet. The tests check the contract proposed in [RETRY-SAFETY.md](RETRY-SAFETY.md) |
 | QA-010, error status | An error (4xx or 5xx) means that nothing was changed |
+| QA-012, limits | They apply to the constant load of 30 requests per second. Bursts are only reported |
+| QA-012, wrong answers | An answer with wrong data is a failed request, also if a known defect causes it |
 | Required fields | All fields except `additionalneeds`. A name of only spaces counts as empty |
 
 ## Failure classes (AUT-010)

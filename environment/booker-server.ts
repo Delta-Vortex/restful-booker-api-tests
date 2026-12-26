@@ -25,16 +25,22 @@ export interface BookerServer {
   dispose(logFile?: string): Promise<void>;
 }
 
-/** Starts a server of its own on a free port, in Docker or as a Node.js process (BOOKER_RUNTIME). */
-export async function startServer(): Promise<BookerServer> {
-  const runtime = process.env.BOOKER_RUNTIME || 'docker';
+export interface ServerOptions {
+  /** Default: BOOKER_RUNTIME, or Docker. */
+  runtime?: string;
+  /** More environment variables for the application. Only for the runtime "process". */
+  env?: Record<string, string>;
+}
+
+/** Starts a server of its own on a free port, in Docker or as a Node.js process. */
+export async function startServer({ runtime = process.env.BOOKER_RUNTIME || 'docker', env = {} }: ServerOptions = {}): Promise<BookerServer> {
   if (runtime !== 'docker' && runtime !== 'process') throw new Error(`BOOKER_RUNTIME must be "docker" or "process", not "${runtime}"`);
   if (runtime === 'docker') await requireDocker();
 
   // Another program can take the port between the check and the start. Only that case is repeated.
   for (let attempt = 1; ; attempt++) {
     const port = await freePort();
-    const server = runtime === 'docker' ? new DockerServer(port) : new ProcessServer(port);
+    const server = runtime === 'docker' ? new DockerServer(port) : new ProcessServer(port, env);
     try {
       await server.start();
       return server;
@@ -51,13 +57,13 @@ class ProcessServer implements BookerServer {
   private child?: ChildProcess;
   private log = '';
 
-  constructor(private readonly port: number) {
+  constructor(private readonly port: number, private readonly env: Record<string, string>) {
     this.url = `http://127.0.0.1:${port}`;
   }
 
   async start(): Promise<void> {
     const child = spawn(process.execPath, [path.join(ROOT, 'node_modules/restful-booker/bin/www')], {
-      env: { ...process.env, PORT: String(this.port), SEED: 'true', TZ: 'UTC', DEBUG: 'restful-booker-v2:server' },
+      env: { ...process.env, PORT: String(this.port), SEED: 'true', TZ: 'UTC', DEBUG: 'restful-booker-v2:server', ...this.env },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     this.child = child;
@@ -158,7 +164,7 @@ async function answers(url: string): Promise<boolean> {
   }
 }
 
-async function freePort(): Promise<number> {
+export async function freePort(): Promise<number> {
   const probe = net.createServer().listen(0);
   await once(probe, 'listening');
   const { port } = probe.address() as net.AddressInfo;

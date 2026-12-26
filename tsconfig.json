@@ -7,7 +7,8 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "types": ["node"]
   },
-  "include": ["api", "environment", "support", "reporters", "test-data", "tests", "playwright.config.ts"]
+  "include": ["api", "environment", "support", "reporters", "test-data", "tests", "performance", "playwright.config.ts", "playwright.performance.config.ts"]
 }
