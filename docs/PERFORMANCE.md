@@ -3,9 +3,10 @@
 ## Conclusion
 
 - **All performance requirements are met**, with 1,000 and with 10,000 bookings, in three of three runs each, on two different machines. The slowest search p95 was 4.6 ms (limit 500 ms), the slowest booking p95 2.6 ms (limit 250 ms). No request failed and no answer was wrong.
-- **The report is right about the direction, but not about the size.** Searches do get slower with more bookings: p95 about 2.1 ms with 1,000 and 4.5 ms with 10,000. Nobody notices 2 ms, so something else must cause a noticeable delay in production.
-- **The real effect is on capacity.** Ten times more bookings cut the highest load roughly in half. With 10,000 bookings every ramp met the limits at 720 requests per second. In the final run they failed between 960 and 1,440, in CI always at 1,440.
-- **The bottleneck is the application**, not the machine or the load generator: it reads through all bookings and creates large answers, on a single CPU core (BUG-016).
+- **The reported slowdown could not be reproduced.** Searches do get slower with more bookings, but only a little here: p95 about 2.1 ms with 1,000 and 4.5 ms with 10,000. The cause in production is unknown. These tests do not show that it lies outside the application.
+- **Sustained load is only proven for the required 30 requests per second** (five minutes). Higher loads were tested in short steps of 20 seconds. With 10,000 bookings every ramp met the limits in its step at 720 requests per second. In the final run the limits were missed between 960 and 1,440, in CI always at 1,440.
+- **More bookings lower the highest successful step:** ten times more bookings cut it roughly in half.
+- **In these tests the bottleneck is the application**, not the machine or the load generator: it reads through all bookings and creates large answers, on a single CPU core (BUG-016).
 - **Overload is not handled.** Beyond its limit the API answers after ten seconds or not at all. It never returned wrong data.
 
 **Release recommendation:** the performance requirements are no reason to stop the release. This covers performance only: the [recommendation of QA-006](TEST-RESULTS.md) not to release stays valid, because its functional defects are still open. Conditions and risks are [below](#risks-and-recommendations).
@@ -25,7 +26,7 @@ The complete suite also ran on GitHub on 2026-12-27, with a faster processor and
 | API / generator busy when the limits were missed, 10,000 bookings | 100% / 15 to 20% | 100% / 21 to 23% |
 | Wrong answers under load that no known defect explains | 0 | 0 |
 
-- **The conclusions are the same on both machines:** all requirements are met, more bookings reduce the capacity, and the API is the bottleneck.
+- **The conclusions are the same on both machines:** all requirements are met, more bookings lower the highest successful step, and the API is the bottleneck.
 - **More CPU cores do not remove the limit.** With 4 cores the API still fails when its single core is full.
 - **The large variation belongs to the local machine.** In CI the three runs reached the same steps.
 - **The sudden end is confirmed.** In CI the search p95 was 20 to 23 ms at 1,200 requests per second and 4 to 10 seconds at 1,440.
@@ -53,11 +54,18 @@ Complete tables of this run: [PERFORMANCE-RESULTS.md](PERFORMANCE-RESULTS.md). I
 
 - **70% searches:** first and last name 40%, last name 25%, check-in date 25%, complete list 10% (confirmed by the Engineering Lead). **30% single bookings.** The numbers are exact, the order and the moments are random but the same every time.
 - **Requests are sent when they are due,** also when earlier ones are not answered yet. The time counts from the planned moment, so a slow API cannot slow down the test and hide its own waiting times.
-- **Every answer is compared** with the correct result, calculated from the stored data without the API. A wrong answer is a failed request and does not count as throughput.
+- **Every answer is compared** with the correct result, calculated from the stored data without the API. A wrong answer is a failed request, also with HTTP 200 and also if a known defect causes it. It does not count as throughput.
 
-## Capacity
+## Highest load in ramp tests
 
-The load rises in steps of 20 seconds until a limit of the ticket is missed.
+The load rises step by step until a limit of the ticket is missed. Each step is measured for 20 seconds, after 4 seconds of warm-up.
+
+| Load | How long it was tested | What it shows |
+|---|---|---|
+| 30 requests per second | 5 minutes, 6 runs on each machine | **Sustained load:** all requirements are met |
+| 60 to 2,400 requests per second | 20 seconds for each step | **Short load only.** Not a sustained capacity |
+
+A step that met the limits can still fail when the same load lasts longer, for example through waiting requests or memory. The sustained capacity above 30 requests per second is therefore unknown.
 
 | Bookings | Run | Degradation starts | Last step that met all limits | First step that did not |
 |---|---|---|---|---|
@@ -72,7 +80,7 @@ The load rises in steps of 20 seconds until a limit of the ticket is missed.
 - **The end is sudden.** In run 1 the p95 was 56 ms at 840 requests per second and 10 seconds at 960. Plan with a clear distance to the limit.
 - **The runs differ by up to 50%** although the test is identical. The API also needed less CPU for the same load in the fast run (42% instead of 55% at 480 requests per second), so the machine itself was faster. It is a shared virtual machine.
 - Two more ramps for the [comparison with an index](#proof-with-an-index) failed at 1,080 and 1,200.
-- In a trial before the final run, a ramp with 10,000 bookings already failed at 840. **720 requests per second is the highest load that every ramp met.** That is 24 times the required load, on this machine.
+- In a trial before the final run, a ramp with 10,000 bookings already failed at 840. **720 requests per second is the highest step that met the limits in every ramp.** It was held for 20 seconds each time, so do not use it as the capacity of the API.
 
 ### Sudden bursts (exploratory, no requirement)
 
@@ -148,8 +156,8 @@ BUG-006 and BUG-007 return wrong bookings for some date searches. They existed b
 
 ## Risks and recommendations
 
-1. **Find the real reason for the reported slowness.** It was not reproduced. Measure in production: response time at the API and at the user, number of bookings, requests per second, CPU of the API. The network, the server, or a different version can all be the reason.
-2. **Agree on the expected traffic and number of bookings.** Without them nobody can say whether the capacity is enough, only where it ends here.
+1. **Find the cause of the reported slowdown.** It could not be reproduced, so its cause is unknown. It can be inside the application, for example with other data, other requests, simultaneous changes, more bookings or a different version, or outside, for example in the network or the server. Measure in production: response time at the API and at the user, number of bookings, requests per second, CPU of the API.
+2. **Agree on the expected traffic and number of bookings,** then test that load for a longer time. Only this shows whether the sustained capacity is enough.
 3. **Add indexes (BUG-016)** before the number of bookings or the traffic grows much. Return the complete list in pages.
 4. **Refuse requests early when overloaded** (e.g. 503) instead of letting all of them wait.
 5. **Repeat the test on the production infrastructure.** The times and limits here apply to two test machines.
@@ -159,7 +167,7 @@ BUG-006 and BUG-007 return wrong bookings for some date searches. They existed b
 - The production infrastructure and its history are not available. Generator and API share one machine, so there is no real network.
 - The API stores its data in memory. If production uses a database, its results can be completely different.
 - Only reading was tested. Creating and changing bookings at the same time could add waiting time.
-- Five minutes show no slow effects such as memory leaks over days.
+- Only 30 requests per second were tested for five minutes, higher loads for 20 seconds. Slow effects such as memory leaks over days are not visible.
 - The first 30 seconds after a start are warm-up and not judged.
 - The names, dates and the size of the results are generated. Real data can be distributed differently.
 - Docker was not used, because its virtual network would be part of the times. The CI regression still uses Docker.

@@ -17,7 +17,7 @@
 | BUG-013 | Changing a booking that no longer exists is answered with 405 | Low | QA-010 |
 | BUG-014 | A request with an old ID changes the booking of another guest after a restart | High | QA-010 |
 | BUG-015 | An update can change the ID of a booking and damage other bookings | High | QA-010 |
-| BUG-016 | Every search reads all bookings, so capacity falls as the data grows | Medium | QA-012 |
+| BUG-016 | Every search reads all bookings, so the API reaches its limit earlier as the data grows | Medium | QA-012 |
 
 **Environment (BUG-001 to BUG-008):** https://restful-booker.herokuapp.com, tested on 2026-12-21 with Playwright 1.66.1 on Windows 11 and on GitHub Actions (ubuntu-latest)
 
@@ -319,7 +319,7 @@ The same happens to `POST` with the `Accept` header of a browser form, with `app
 
 **Tests:** BUG-015 (6 tests)
 
-## BUG-016 - Every search reads all bookings, so capacity falls as the data grows
+## BUG-016 - Every search reads all bookings, so the API reaches its limit earlier as the data grows
 
 **Severity:** Medium | **Requirement:** QA-012 | **Type:** performance | **Environment:** local application, commit `619d031`, Node.js 22, Linux with 2 CPU cores, 2026-12-26 | **Reproducibility:** always
 
@@ -328,9 +328,9 @@ The same happens to `POST` with the `Accept` header of a browser form, with `app
 1. Run `npm run test:performance -- --project=capacity --project=diagnosis`.
 2. Compare the results with 1,000 and 10,000 bookings in `performance.md`.
 
-**Expected:** The time of a search depends on the number of bookings found, not on the number stored. Capacity stays about the same when the data grows.
+**Expected:** The time of a search depends on the number of bookings found, not on the number stored. The highest load stays about the same when the data grows.
 
-**Actual:** The required load of 30 requests per second is met with 10,000 bookings. But the highest load that met the limits fell from 1,920 or more requests per second with 1,000 bookings to 840 to 1,200 with 10,000. In CI it fell from at least 2,400 to 1,200. A check-in search takes 1.3 ms with 1,000 bookings, 2.9 ms with 10,000 and 12.3 ms with 50,000.
+**Actual:** The required load of 30 requests per second is met with 10,000 bookings. But in ramp tests with steps of 20 seconds, the highest step that met the limits fell from 1,920 or more requests per second with 1,000 bookings to 840 to 1,200 with 10,000. In CI it fell from at least 2,400 to 1,200. A check-in search takes 1.3 ms with 1,000 bookings, 2.9 ms with 10,000 and 12.3 ms with 50,000.
 
 **Cause:** `models/booking.js` creates the collection without an index, so LokiJS reads through the list for every search and every single booking. `GET /booking` also returns all bookings without pages, 189 KB with 10,000. Everything runs on one CPU core, so slow searches delay all other requests.
 
