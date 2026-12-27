@@ -1,4 +1,4 @@
-# Bug Reports - Restful Booker API (QA-006, QA-009, QA-010)
+# Bug Reports - Restful Booker API (QA-006, QA-009, QA-010, QA-012)
 
 | Bug ID | Title | Severity | Requirement |
 |---|---|---|---|
@@ -17,6 +17,7 @@
 | BUG-013 | Changing a booking that no longer exists is answered with 405 | Low | QA-010 |
 | BUG-014 | A request with an old ID changes the booking of another guest after a restart | High | QA-010 |
 | BUG-015 | An update can change the ID of a booking and damage other bookings | High | QA-010 |
+| BUG-016 | Every search reads all bookings, so the API reaches its limit earlier as the data grows | Medium | QA-012 |
 
 **Environment (BUG-001 to BUG-008):** https://restful-booker.herokuapp.com, tested on 2026-12-21 with Playwright 1.66.1 on Windows 11 and on GitHub Actions (ubuntu-latest)
 
@@ -148,6 +149,8 @@ All requests use `Content-Type: application/json` and `Accept: application/json`
 **Actual:** Only the booking with checkout `2031-03-15`.
 
 **Impact:** The filter returns the wrong bookings and hides the right ones. If the behaviour is intended, the documentation is wrong.
+
+**Note (QA-012):** bookings with checkout on exactly the searched date are returned too. They are the only correct ones in the answer.
 
 **Tests:** API-006 checkout filter returns later checkouts and excludes earlier ones
 
@@ -316,9 +319,31 @@ The same happens to `POST` with the `Accept` header of a browser form, with `app
 
 **Tests:** BUG-015 (6 tests)
 
+## BUG-016 - Every search reads all bookings, so the API reaches its limit earlier as the data grows
+
+**Severity:** Medium | **Requirement:** QA-012 | **Type:** performance | **Environment:** local application, commit `619d031`, Node.js 22, Linux with 2 CPU cores, 2026-12-26 | **Reproducibility:** always
+
+**Steps to reproduce**
+
+1. Run `npm run test:performance -- --project=capacity --project=diagnosis`.
+2. Compare the results with 1,000 and 10,000 bookings in `performance.md`.
+
+**Expected:** The time of a search depends on the number of bookings found, not on the number stored. The highest load stays about the same when the data grows.
+
+**Actual:** The required load of 30 requests per second is met with 10,000 bookings. But in ramp tests with steps of 20 seconds, the highest step that met the limits fell from 1,920 or more requests per second with 1,000 bookings to 840 to 1,200 with 10,000. In CI it fell from at least 2,400 to 1,200. A check-in search takes 1.3 ms with 1,000 bookings, 2.9 ms with 10,000 and 12.3 ms with 50,000.
+
+**Cause:** `models/booking.js` creates the collection without an index, so LokiJS reads through the list for every search and every single booking. `GET /booking` also returns all bookings without pages, 189 KB with 10,000. Everything runs on one CPU core, so slow searches delay all other requests.
+
+**Impact:** No user notices this at the required load. With more bookings or more traffic the API reaches its limit earlier, and then it fails suddenly: requests wait up to ten seconds and time out.
+
+**Suggestion:** indexes on `bookingid`, `lastname` and `bookingdates.checkin`, and pages for the complete list. In a copy with these indexes the limit was at least 20 to 33% higher. Details: [PERFORMANCE.md](PERFORMANCE.md).
+
+**Tests:** Capacity, Diagnosis (`npm run test:performance`). They measure and do not fail because of this defect, because the ticket sets no limit for it.
+
 ## Observations (not counted as defects)
 
 - A rejected login is answered with HTTP 200 and `{"reason":"Bad credentials"}`. No token is returned, so API-003 is met, but 401 would be clearer for clients.
 - `PUT` and `PATCH` accept a negative price and checkout before checkin. API-012 only covers creation. The fixes for BUG-003 and BUG-004 should include updates.
 - `DELETE` answers 201 `Created`. This is documented, but unusual for a deletion.
 - `PATCH` with `"bookingdates": null` answers HTTP 200 with an internal error message as the body (QA-010).
+- An overloaded API accepts every request and lets it wait until it times out. Refusing early, e.g. with 503, would keep it usable (QA-012).

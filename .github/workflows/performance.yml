@@ -1,0 +1,48 @@
+name: Performance Tests
+
+# Separate from api-tests.yml: about 90 minutes, and only when the measured code or package.json changes.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'performance/**'
+      - 'playwright.performance.config.ts'
+      - 'environment/booker-server.ts'
+      - 'package.json' # contains the version of the application
+      - '.github/workflows/performance.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push makes the results of the previous one obsolete.
+concurrency:
+  group: performance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  performance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      RUN_ID: performance
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run performance tests
+        id: tests
+        run: npm run test:performance
+      - name: Summary
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        run: cat test-results/performance/performance.md test-results/performance/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        with:
+          name: report-performance
+          path: test-results/
+          overwrite: true
+          retention-days: 90

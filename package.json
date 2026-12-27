@@ -16,6 +16,7 @@
     "test:unit": "playwright test --project=unit",
     "test:stability": "node scripts/repeat-runs.mjs --runs 10 --name stability",
     "test:simultaneous": "node scripts/repeat-runs.mjs --runs 6 --simultaneous 2 --name simultaneous",
+    "test:performance": "playwright test --config=playwright.performance.config.ts",
     "report": "node scripts/open-report.mjs",
     "typecheck": "tsc --noEmit"
   },

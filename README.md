@@ -7,6 +7,7 @@ Automated API tests for the [Restful Booker](https://restful-booker.herokuapp.co
 - [Bug reports](docs/BUG-REPORTS.md)
 - [Investigation of parallel execution](docs/INVESTIGATION.md)
 - [Booking integrity when the network fails](docs/RETRY-SAFETY.md)
+- [Performance of booking searches](docs/PERFORMANCE.md)
 
 ## Setup
 
@@ -33,6 +34,7 @@ Every run starts its own Restful Booker in Docker and removes it at the end. The
 | `npm run test:resilience` | Outages, restarts, simultaneous runs, controlled failures and the browser tests. Must pass |
 | `npm run test:stability` | The regression ten times in a row. Must pass |
 | `npm run test:simultaneous` | Three pairs of independent regression runs. Must pass |
+| `npm run test:performance` | Load tests, about 90 minutes. Not part of `npm test`. Must pass |
 | `npm run test:unit` | Unit tests of the support code |
 | `npx playwright test -g "API-008"` | Tests of one requirement |
 | `npm run report` | Open the HTML report of the last run |
@@ -62,9 +64,10 @@ environment/  Starts and stops the private API
 support/      Fixtures, reset detection, booking cleanup, checks, failure classes, fault proxy, unreliable connection
 test-data/    Unique bookings, register of known defects
 tests/        API tests by area, integrity, browser and resilience tests, preflight check, unit tests
+performance/  Load tests with their own load generator, and measurement inside the API
 scripts/      Repeated runs, opening the latest report
 reporters/    Lists every failure with its class
-docs/         Test plan, results, bug reports
+docs/         Test plan, results, bug reports, investigations
 ```
 
 ## Results and evidence
@@ -93,4 +96,6 @@ Tests of confirmed defects keep their normal assertions and fail until the defec
 | `stability` | Green. Ten consecutive runs, three pairs of simultaneous runs, and sequential runs to compare the time |
 | `known-defects` | Red while documented defects are open |
 
-The jobs run at the same time, each with its own API in Docker. All write to the job summary and upload their results.
+`.github/workflows/performance.yml` runs the load tests, only when they or `package.json` change, and on demand. It must be green.
+
+The jobs of `api-tests.yml` run at the same time, each with its own API in Docker. All write to the job summary and upload their results.
