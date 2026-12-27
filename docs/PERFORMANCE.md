@@ -2,13 +2,35 @@
 
 ## Conclusion
 
-- **All performance requirements are met**, with 1,000 and with 10,000 bookings, in three of three runs each. The slowest search p95 was 4.6 ms (limit 500 ms), the slowest booking p95 2.6 ms (limit 250 ms). No request failed and no answer was wrong.
+- **All performance requirements are met**, with 1,000 and with 10,000 bookings, in three of three runs each, on two different machines. The slowest search p95 was 4.6 ms (limit 500 ms), the slowest booking p95 2.6 ms (limit 250 ms). No request failed and no answer was wrong.
 - **The report is right about the direction, but not about the size.** Searches do get slower with more bookings: p95 about 2.1 ms with 1,000 and 4.5 ms with 10,000. Nobody notices 2 ms, so something else must cause a noticeable delay in production.
-- **The real effect is on capacity.** Ten times more bookings cut the highest load roughly in half. With 10,000 bookings every ramp met the limits at 720 requests per second. In the final run they failed between 960 and 1,440.
+- **The real effect is on capacity.** Ten times more bookings cut the highest load roughly in half. With 10,000 bookings every ramp met the limits at 720 requests per second. In the final run they failed between 960 and 1,440, in CI always at 1,440.
 - **The bottleneck is the application**, not the machine or the load generator: it reads through all bookings and creates large answers, on a single CPU core (BUG-016).
 - **Overload is not handled.** Beyond its limit the API answers after ten seconds or not at all. It never returned wrong data.
 
 **Release recommendation:** the performance requirements are no reason to stop the release. This covers performance only: the [recommendation of QA-006](TEST-RESULTS.md) not to release stays valid, because its functional defects are still open. Conditions and risks are [below](#risks-and-recommendations).
+
+## Confirmation in CI
+
+The complete suite also ran on GitHub on 2026-12-27, with a faster processor and 4 CPU cores: 22 of 22 tests passed. All tables: [PERFORMANCE-RESULTS-CI.md](PERFORMANCE-RESULTS-CI.md).
+
+| | Local machine | GitHub |
+|---|---|---|
+| Search p95 with 1,000 / 10,000 bookings, slowest run | 2.2 / 4.6 ms | 1.7 / 2.8 ms |
+| Booking p95 with 1,000 / 10,000 bookings, slowest run | 2.1 / 2.6 ms | 1.7 / 1.7 ms |
+| Failed or wrong answers at 30 requests per second | 0 of 54,000 | 0 of 54,000 |
+| Degradation starts, 10,000 bookings | 240 to 600/s | 600/s in all runs |
+| Last step that met all limits, 10,000 bookings | 840 to 1,200/s | 1,200/s in all runs |
+| Last step that met all limits, 1,000 bookings | 1,920 to 2,400/s | 2,400/s in all runs, highest step |
+| API / generator busy when the limits were missed, 10,000 bookings | 100% / 15 to 20% | 100% / 21 to 23% |
+| Wrong answers under load that no known defect explains | 0 | 0 |
+
+- **The conclusions are the same on both machines:** all requirements are met, more bookings reduce the capacity, and the API is the bottleneck.
+- **More CPU cores do not remove the limit.** With 4 cores the API still fails when its single core is full.
+- **The large variation belongs to the local machine.** In CI the three runs reached the same steps.
+- **The sudden end is confirmed.** In CI the search p95 was 20 to 23 ms at 1,200 requests per second and 4 to 10 seconds at 1,440.
+
+The other sections describe the run on the local machine.
 
 ## Requirements
 
@@ -108,7 +130,7 @@ The check-in search with 50,000 bookings took 4.5 ms instead of 13 to 14 ms (one
 
 ### What happens beyond the limit
 
-The API accepts more requests than it can process and never refuses one. Waiting requests pile up until they time out after ten seconds. Some connections were also closed (`ECONNRESET`). Single cases of this happened below the limit too, one or two in some steps. The probable reason is that the API closes unused connections after five seconds, sometimes in the moment when the generator uses them again. No such case occurred in the 54,000 requests of the requirement runs.
+The API accepts more requests than it can process and never refuses one. Waiting requests pile up until they time out after ten seconds. Some connections were also closed (`ECONNRESET`). Single cases of this happened below the limit too, at most three in a step. The probable reason is that the API closes unused connections after five seconds, sometimes in the moment when the generator uses them again. No such case occurred in the 54,000 requests of the requirement runs.
 
 ## Known defects under load
 
@@ -130,7 +152,7 @@ BUG-006 and BUG-007 return wrong bookings for some date searches. They existed b
 2. **Agree on the expected traffic and number of bookings.** Without them nobody can say whether the capacity is enough, only where it ends here.
 3. **Add indexes (BUG-016)** before the number of bookings or the traffic grows much. Return the complete list in pages.
 4. **Refuse requests early when overloaded** (e.g. 503) instead of letting all of them wait.
-5. **Repeat the test on the production infrastructure.** The times and limits here apply to one machine.
+5. **Repeat the test on the production infrastructure.** The times and limits here apply to two test machines.
 
 ### Limitations
 

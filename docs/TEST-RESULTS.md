@@ -13,8 +13,11 @@ Findings and release recommendation: [PERFORMANCE.md](PERFORMANCE.md). Complete 
 | Known defects | Linux, Node.js process | 38 of 38 detected, 0 new failures |
 | Resilience tests | Linux, Node.js process | 16 of 16 passed |
 | Browser tests | Linux, Node.js process, installed Chrome | 3 of 3 passed |
+| Performance suite, 87 minutes | CI | 22 of 22 passed, all 6 requirement runs met all limits |
+| Jobs `regression`, `resilience`, `stability` | CI, Docker | Passed |
+| Job `known-defects` | CI, Docker | Red as planned |
 
-Linux: 2026-12-26, 2 CPU cores, Node.js 22.24.0. New defect: BUG-016. The results in CI are in the checks of the pull request.
+Linux: 2026-12-26, 2 CPU cores, Node.js 22.24.0. New defect: BUG-016. CI: 2026-12-27, commit `0d68a45`, [performance run](https://github.com/Delta-Vortex/restful-booker-api-tests/actions/runs/52023251607).
 
 ## QA-010: interrupted requests and retries
 

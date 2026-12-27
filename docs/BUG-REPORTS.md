@@ -330,7 +330,7 @@ The same happens to `POST` with the `Accept` header of a browser form, with `app
 
 **Expected:** The time of a search depends on the number of bookings found, not on the number stored. Capacity stays about the same when the data grows.
 
-**Actual:** The required load of 30 requests per second is met with 10,000 bookings. But the highest load that met the limits fell from 1,920 or more requests per second with 1,000 bookings to 840 to 1,200 with 10,000. A check-in search takes 1.3 ms with 1,000 bookings, 2.9 ms with 10,000 and 12.3 ms with 50,000.
+**Actual:** The required load of 30 requests per second is met with 10,000 bookings. But the highest load that met the limits fell from 1,920 or more requests per second with 1,000 bookings to 840 to 1,200 with 10,000. In CI it fell from at least 2,400 to 1,200. A check-in search takes 1.3 ms with 1,000 bookings, 2.9 ms with 10,000 and 12.3 ms with 50,000.
 
 **Cause:** `models/booking.js` creates the collection without an index, so LokiJS reads through the list for every search and every single booking. `GET /booking` also returns all bookings without pages, 189 KB with 10,000. Everything runs on one CPU core, so slow searches delay all other requests.
 
