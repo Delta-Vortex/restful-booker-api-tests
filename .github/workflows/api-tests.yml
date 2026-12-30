@@ -13,7 +13,7 @@ permissions:
 # Every job starts its own Restful Booker in Docker (environment/), so jobs and workflows can run at
 # the same time. The shared public API is not used.
 jobs:
-  # Must be green: a failure here is a new problem.
+  # Must be green: a failure here is unexpected and needs investigation.
   regression:
     runs-on: ubuntu-latest
     timeout-minutes: 15

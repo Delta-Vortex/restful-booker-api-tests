@@ -91,7 +91,7 @@ Tests of confirmed defects keep their normal assertions and fail until the defec
 
 | Job | Expected result |
 |---|---|
-| `regression` | Green. A failure is a new problem |
+| `regression` | Green. A failure needs investigation: application defect, test defect or environment problem |
 | `resilience` | Green. A failure means that outages or restarts are not handled correctly, or that the browser behaves differently |
 | `stability` | Green. Ten consecutive runs, three pairs of simultaneous runs, and sequential runs to compare the time |
 | `known-defects` | Red while documented defects are open |
