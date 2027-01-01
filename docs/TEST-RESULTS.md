@@ -1,5 +1,28 @@
 # Test Results - Restful Booker API
 
+## Intermittent failure of two browser tests
+
+On 2026-12-30 the job `resilience` failed in [API Tests #17](https://github.com/Delta-Vortex/restful-booker-api-tests/actions/runs/52839135522), with 17 of 19 tests passed. The commit changed only text. Two tests expect Chrome to repeat an interrupted request, and Chrome sent it once. The second attempt of the same run passed without a change.
+
+| Setup, Linux, Chromium 159, small test server | Request sent only once |
+|---|---|
+| Page as in the tests, Chrome requests `/favicon.ico` by itself | 11 of 1,050 attempts |
+| Page with an empty icon, no such request | 0 of 950 attempts |
+
+**Cause in the local runs:** the icon request can take the open connection at the moment of the submission. Chrome then opens a new connection and usually does not repeat the request. This is a defect of the test setup, not of the API.
+
+**Change:** the test page no longer causes the icon request. If the submission still goes out once on a new connection, the test fails as `automation`. If Chrome does not repeat a request on a used connection, it fails as `new failure`. The assertions are unchanged and there are no retries.
+
+| Check after the change | Where | Result |
+|---|---|---|
+| Browser tests, each repeated 40 times | Linux, Node.js process | 120 of 120 passed |
+| Resilience and browser tests | Linux, Node.js process | 19 of 19 passed |
+| Regression | Linux, Node.js process | 89 of 89 passed |
+| Another request takes the connection on purpose, 40 attempts | Linux, Node.js process | 32 failed as `automation`, 8 passed |
+| Chrome does not repeat on a used connection, forced | Linux, Node.js process | 2 of 2 failed as `new failure` |
+
+**Limitation:** the cause is not proven for the CI run, because its report does not show which connection was used. Both tests failed in the same run, which is unlikely at the local rate of 1%. Something on that machine probably made it more frequent.
+
 ## QA-012: performance
 
 Findings and release recommendation: [PERFORMANCE.md](PERFORMANCE.md). Complete tables: [PERFORMANCE-RESULTS.md](PERFORMANCE-RESULTS.md).

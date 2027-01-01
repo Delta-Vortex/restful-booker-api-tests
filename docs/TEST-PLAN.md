@@ -77,7 +77,7 @@ The performance tests are a separate suite with 22 tests (`npm run test:performa
 | known defect | The API showed exactly the registered behaviour of a documented defect, and exactly the registered checks failed | None, see `BUG-REPORTS.md` |
 | new failure | Any other failed check: no registered defect, a defect that behaves differently (e.g. HTTP 500 instead of 200), an additional failed check, or a failed cleanup | Investigate as a possible defect |
 | environment | API unreachable, platform error (429, 502, 503, 504), or data reset during the test | Run again |
-| automation | The test code broke or the test ran out of time | Fix the test |
+| automation | The test code broke, the test ran out of time, or its setup did not create the intended situation | Fix the test |
 
 A data reset is detected with a separate booking that no test touches. If a test fails and that booking is proven to be gone too, the server was reset. A failed request does not count as a reset. The class is a first diagnosis and never changes a test result.
 

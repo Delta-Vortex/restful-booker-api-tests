@@ -9,16 +9,20 @@ import { newBooking } from '../test-data/booking-factory';
 // an answer. The page and the user do not notice. The production frontend is not available, so a page
 // with one fetch() call takes its place.
 const PAGE = '/page';
+// The empty icon stops Chrome from requesting /favicon.ico. That request can occupy the open connection
+// at the moment of the submission. Chrome then uses a new connection and usually does not repeat the request.
+const PAGE_HTML = '<title>Booking</title><link rel="icon" href="data:,">';
 
 /** Submits a booking once, and loses the first answers. Returns what the page saw and how many requests arrived. */
 async function submitOnce(page: Page, server: BookerServer, { lostAnswers, keepAlive }: { lostAnswers: number; keepAlive: boolean }) {
   let creations = 0;
+  let connectionReused = false; // for the first attempt
   const proxy = await startFaultProxy(
     server.url,
-    async ({ method, path }, forward) => {
-      if (path === PAGE) return { status: 200, contentType: 'text/html', body: '<title>Booking</title>' };
+    async ({ method, path, connectionReused: reused }, forward) => {
+      if (path === PAGE) return { status: 200, contentType: 'text/html', body: PAGE_HTML };
       if (method !== 'POST') return forward();
-      creations++;
+      if (creations++ === 0) connectionReused = reused;
       const reply = await forward();
       return creations <= lostAnswers ? undefined : reply;
     },
@@ -32,6 +36,11 @@ async function submitOnce(page: Page, server: BookerServer, { lostAnswers, keepA
       const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
       return fetch('/booking', { method: 'POST', headers, body }).then((r) => `HTTP ${r.status}`, () => 'error');
     }, JSON.stringify(data));
+    // A single attempt on a new connection: another request took the open one, so the scenario did not happen.
+    // A single attempt on a used connection is a finding and reaches the assertions.
+    if (keepAlive && !connectionReused && creations === 1) {
+      throw new Error(`Setup: the submission used a new connection. The page saw "${seen}", requests: ${creations}`);
+    }
     return { seen, creations, data };
   } finally {
     await proxy.close();

@@ -55,6 +55,8 @@ Chrome keeps connections open and uses them again. If such a connection closes w
 
 Disabling the button after the first click does not prevent this. Only the server can. Tested with Chromium 159 and HTTP/1.1.
 
+The repetition is possible, not guaranteed. In more than 3,000 attempts on a used connection, Chrome repeated the request every time. On a new connection it usually did not, but it did in 6 attempts. Which connection Chrome uses depends on its other requests at that moment.
+
 ## Risks of retry and recovery
 
 | Mechanism | Risk | Test |

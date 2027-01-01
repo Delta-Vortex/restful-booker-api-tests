@@ -8,6 +8,8 @@ export interface ProxiedRequest {
   path: string;
   /** Parsed JSON, or undefined when the request has no JSON body. */
   body: any;
+  /** The connection carried an earlier request. */
+  connectionReused: boolean;
 }
 
 export interface Reply {
@@ -29,7 +31,10 @@ const FORWARDED_HEADERS = ['accept', 'content-type', 'cookie', 'authorization', 
  */
 export async function startFaultProxy(target: string, intercept: Intercept, { keepAlive = false } = {}): Promise<{ url: string; close: () => Promise<void> }> {
   if (!isLocal(target)) throw new Error(`${target} is not a local server. Failures may only be caused on a local one.`);
+  const usedConnections = new WeakSet<object>();
   const server = http.createServer(async (incoming, outgoing) => {
+    const connectionReused = usedConnections.has(incoming.socket);
+    usedConnections.add(incoming.socket);
     try {
       const chunks: Buffer[] = [];
       for await (const chunk of incoming) chunks.push(chunk);
@@ -42,7 +47,7 @@ export async function startFaultProxy(target: string, intercept: Intercept, { ke
         return { status: response.status, contentType: response.headers.get('content-type') ?? '', body: await response.text() };
       };
 
-      const reply = await intercept({ method, path, body: parse(raw.toString()) }, forward);
+      const reply = await intercept({ method, path, body: parse(raw.toString()), connectionReused }, forward);
       if (!reply) return void incoming.socket.destroy();
       outgoing.writeHead(reply.status, { 'content-type': reply.contentType, ...(!keepAlive && { connection: 'close' }) }).end(reply.body);
     } catch {
